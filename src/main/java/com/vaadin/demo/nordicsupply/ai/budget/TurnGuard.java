@@ -14,7 +14,7 @@ import org.springframework.util.unit.DataSize;
 
 /**
  * What a feature puts before its turns in one visit, so that its view need not: each question or message is admitted
- * against the {@link AIBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
+ * against the {@link AiBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
  * turn is closed when its response comes. A refusal by one of the guard's own caps goes to the {@link UsageLog}, as the
  * budget's refusals and turns do. One guard serves one orchestrator, which runs one turn at a time. Admission happens
  * on the request thread, where the caller can be read; the close comes on the provider's thread.
@@ -33,15 +33,15 @@ public final class TurnGuard {
     private static final long KILOBYTE = DataSize.ofKilobytes(1).toBytes();
     private static final long MEGABYTE = DataSize.ofMegabytes(1).toBytes();
 
-    private final AIBudget budget;
+    private final AiBudget budget;
     private final UsageLog usage;
     private final String feature;
     private final UUID visit;
 
     /** The turn under way, until its response closes it; {@code null} between turns. */
-    private final AtomicReference<AIBudget.Turn> turn = new AtomicReference<>();
+    private final AtomicReference<AiBudget.Turn> turn = new AtomicReference<>();
 
-    TurnGuard(AIBudget budget, UsageLog usage, String feature, UUID visit) {
+    TurnGuard(AiBudget budget, UsageLog usage, String feature, UUID visit) {
         this.budget = budget;
         this.usage = usage;
         this.feature = feature;
@@ -49,7 +49,7 @@ public final class TurnGuard {
     }
 
     /** The caps a view applies itself, such as the length its fields take. */
-    public AIBudgetProperties limits() {
+    public AiBudgetProperties limits() {
         return budget.limits();
     }
 
@@ -84,8 +84,8 @@ public final class TurnGuard {
             return;
         }
         switch (budget.admit(request)) {
-            case AIBudget.Refusal refused -> event.reject(refused.reason());
-            case AIBudget.Turn admitted -> turn.set(admitted);
+            case AiBudget.Refusal refused -> event.reject(refused.reason());
+            case AiBudget.Turn admitted -> turn.set(admitted);
         }
     }
 
@@ -101,11 +101,11 @@ public final class TurnGuard {
      */
     public void admit(String prompt, List<AiAttachment> attachments, Runnable start, Consumer<String> refused) {
         switch (budget.admit(request(prompt, attachments))) {
-            case AIBudget.Turn admitted -> {
+            case AiBudget.Turn admitted -> {
                 turn.set(admitted);
                 start.run();
             }
-            case AIBudget.Refusal refusal -> refused.accept(refusal.reason());
+            case AiBudget.Refusal refusal -> refused.accept(refusal.reason());
         }
     }
 

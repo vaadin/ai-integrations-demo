@@ -23,9 +23,9 @@ import org.springframework.stereotype.Component;
 /**
  * The budget every turn is admitted against, before anything is sent to the model: what an address may start within
  * a day, how many turns an address and the instance may have under way, and the tokens the instance may use in a
- * day, all from {@link AIBudgetProperties}. A view asks with {@link #admit} and gets a {@link Turn} to close when the
+ * day, all from {@link AiBudgetProperties}. A view asks with {@link #admit} and gets a {@link Turn} to close when the
  * turn ends, or a {@link Refusal} with the sentence to show. A turn still open after the deadline in
- * {@link AIBudgetProperties#turnDeadline()}, longer than any turn takes, is let go as one whose end never comes, so
+ * {@link AiBudgetProperties#turnDeadline()}, longer than any turn takes, is let go as one whose end never comes, so
  * that it cannot hold a slot until the next restart: its slots are freed and it is counted for the allowance of a
  * turn without reported tokens. Nothing here can stop its model work, so should its response arrive after all, the
  * tokens it reports take the allowance's place, once. The counts live in memory and start over with the instance;
@@ -41,7 +41,7 @@ import org.springframework.stereotype.Component;
  * turns up while it lasts, as it does every page, whose view it records on the request thread.
  */
 @Component
-public class AIBudget {
+public class AiBudget {
 
     /** The outcome of asking for a turn: the turn, or the reason there is none. */
     public sealed interface Admission permits Turn, Refusal {}
@@ -58,7 +58,7 @@ public class AIBudget {
      * A turn under way: it holds one of its caller's and one of the instance's slots until it is closed, with the
      * model's token usage when the turn ended with a response, or abandoned when it never started. A turn that ended
      * without reported tokens, failed after model calls that were paid for or never heard from again, counts for the
-     * allowance in {@link AIBudgetProperties.Instance#tokensPerUnreportedTurn()}. A turn let go at the deadline has
+     * allowance in {@link AiBudgetProperties.Instance#tokensPerUnreportedTurn()}. A turn let go at the deadline has
      * been counted for that allowance already; closed after all, with tokens, those take the allowance's place.
      * Closing twice does nothing more.
      */
@@ -93,7 +93,7 @@ public class AIBudget {
         }
 
         private void end(String outcome, ResponseListener.ResponseEvent ended) {
-            synchronized (AIBudget.this) {
+            synchronized (AiBudget.this) {
                 switch (state) {
                     case OPEN -> {
                         free();
@@ -188,7 +188,7 @@ public class AIBudget {
         }
     }
 
-    private static final Logger LOG = LoggerFactory.getLogger(AIBudget.class);
+    private static final Logger LOG = LoggerFactory.getLogger(AiBudget.class);
 
     static final String DISABLED =
             "The AI features are switched off right now; the rest of the application works as usual.";
@@ -216,7 +216,7 @@ public class AIBudget {
     /** The counts of a key not seen: nothing; read for the checks, never written to. */
     private static final Window NONE = new Window();
 
-    private final AIBudgetProperties limits;
+    private final AiBudgetProperties limits;
     private final UsageLog usage;
     private final Clock clock;
     private final ZoneId zone;
@@ -230,12 +230,12 @@ public class AIBudget {
     private long lastPruned = Long.MIN_VALUE;
 
     @Autowired
-    public AIBudget(AIBudgetProperties limits, UsageLog usage) {
+    public AiBudget(AiBudgetProperties limits, UsageLog usage) {
         this(limits, usage, Clock.systemDefaultZone());
     }
 
     /** A budget on the given clock, whose zone decides when the day turns. */
-    AIBudget(AIBudgetProperties limits, UsageLog usage, Clock clock) {
+    AiBudget(AiBudgetProperties limits, UsageLog usage, Clock clock) {
         this.limits = limits;
         this.usage = usage;
         this.clock = clock;
@@ -243,7 +243,7 @@ public class AIBudget {
     }
 
     /** The limits this budget applies, for the caps a view checks itself, such as the length of a question. */
-    public AIBudgetProperties limits() {
+    public AiBudgetProperties limits() {
         return limits;
     }
 

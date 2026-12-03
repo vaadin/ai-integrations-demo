@@ -44,11 +44,11 @@ import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.NullNode;
 
-import com.vaadin.demo.nordicsupply.ai.LLMProviders;
+import com.vaadin.demo.nordicsupply.ai.LlmProviders;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider.ToolCall;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudgetProperties.Address;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
 import com.vaadin.demo.nordicsupply.ai.budget.Budgets;
 import com.vaadin.demo.nordicsupply.config.DisplayLocale;
 import com.vaadin.demo.nordicsupply.data.ActivityLog;
@@ -66,7 +66,7 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
-import com.vaadin.demo.nordicsupply.ui.components.AIPausedNotice;
+import com.vaadin.demo.nordicsupply.ui.components.AiPausedNotice;
 
 /**
  * The view offers the examples of the user's region to drag to the message area or click, each a document the view
@@ -141,7 +141,7 @@ class ClaimsViewTest {
         var withSession = TestUi.withSession();
         withSession.setLocale(DisplayLocale.LOCALE);
         var model = new ScriptedProvider("The form is filled in.");
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(model);
         var view = viewFor(HEAD_OFFICE, providers);
         withSession.add(view);
@@ -167,7 +167,7 @@ class ClaimsViewTest {
     void aMessageTheBudgetRefusesIsAnsweredWithANoticeAndNeverReachesTheModel() {
         var withSession = TestUi.withSession();
         var model = new ScriptedProvider("The form is filled in.");
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(model);
         var view = viewFor(HEAD_OFFICE, providers, Budgets.disabled());
         withSession.add(view);
@@ -183,7 +183,7 @@ class ClaimsViewTest {
         // and the page said so before the click
         assertThat(pausedNoticeOf(view))
                 .satisfies(notice -> assertThat(notice.isVisible()).isTrue())
-                .extracting(AIPausedNotice::getText)
+                .extracting(AiPausedNotice::getText)
                 .isEqualTo("The AI features are switched off right now; the rest of the application works as usual.");
     }
 
@@ -192,9 +192,9 @@ class ClaimsViewTest {
         assertThat(pausedNoticeOf(viewFor(HEAD_OFFICE)).isVisible()).isFalse();
     }
 
-    private static AIPausedNotice pausedNoticeOf(ClaimsView view) {
-        return (AIPausedNotice) ComponentTree.descendants(view)
-                .filter(AIPausedNotice.class::isInstance)
+    private static AiPausedNotice pausedNoticeOf(ClaimsView view) {
+        return (AiPausedNotice) ComponentTree.descendants(view)
+                .filter(AiPausedNotice.class::isInstance)
                 .findFirst()
                 .orElseThrow();
     }
@@ -209,7 +209,7 @@ class ClaimsViewTest {
         // a provider serves one orchestrator: one per view
         var goneModel = new ScriptedProvider("The form is filled in.");
         var stayingModel = new ScriptedProvider("The form is filled in.");
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(goneModel, stayingModel);
         var oneAtATime = Budgets.withAddress(new Address(120, 1));
         var gone = viewFor(HEAD_OFFICE, providers, oneAtATime);
@@ -232,7 +232,7 @@ class ClaimsViewTest {
     void aPastedTextIsReadAsAMessageAndOneOverTheCapIsRefused() {
         var withSession = TestUi.withSession();
         var model = new ScriptedProvider("The form is filled in.");
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(model);
         var view = viewFor(HEAD_OFFICE, providers);
         withSession.add(view);
@@ -258,7 +258,7 @@ class ClaimsViewTest {
     @Test
     void aFileTheBrowserRejectsIsAnsweredWithTheCapAsSet() {
         var withSession = TestUi.withSession();
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(new ScriptedProvider("The form is filled in."));
         var view = viewFor(HEAD_OFFICE, providers, Budgets.withMaxFileSize(DataSize.ofKilobytes(300)));
         withSession.add(view);
@@ -281,7 +281,7 @@ class ClaimsViewTest {
         var model = new ScriptedProvider(
                 "The form is filled in.",
                 new ToolCall("fill_form", "{\"values\":{\"description\":\"Two cartons missing.\"}}"));
-        var providers = mock(LLMProviders.class);
+        var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(model);
         var log = mock(ActivityLog.class);
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(5L);
@@ -309,7 +309,7 @@ class ClaimsViewTest {
     @Test
     void aCreatedClaimIsRecordedAsKept() {
         var log = mock(ActivityLog.class);
-        var view = viewFor(HEAD_OFFICE, new LLMProviders(ChatClient.builder(mock(ChatModel.class))), log);
+        var view = viewFor(HEAD_OFFICE, new LlmProviders(ChatClient.builder(mock(ChatModel.class))), log);
         var withSession = TestUi.withSession();
         withSession.setLocale(DisplayLocale.LOCALE);
         withSession.add(view);
@@ -353,22 +353,22 @@ class ClaimsViewTest {
     }
 
     private static ClaimsView viewFor(SignedInUser user) {
-        return viewFor(user, new LLMProviders(ChatClient.builder(mock(ChatModel.class))));
+        return viewFor(user, new LlmProviders(ChatClient.builder(mock(ChatModel.class))));
     }
 
-    private static ClaimsView viewFor(SignedInUser user, LLMProviders providers) {
+    private static ClaimsView viewFor(SignedInUser user, LlmProviders providers) {
         return viewFor(user, providers, Budgets.budget());
     }
 
-    private static ClaimsView viewFor(SignedInUser user, LLMProviders providers, AIBudget budget) {
+    private static ClaimsView viewFor(SignedInUser user, LlmProviders providers, AiBudget budget) {
         return viewFor(user, providers, budget, mock(ActivityLog.class));
     }
 
-    private static ClaimsView viewFor(SignedInUser user, LLMProviders providers, ActivityLog log) {
+    private static ClaimsView viewFor(SignedInUser user, LlmProviders providers, ActivityLog log) {
         return viewFor(user, providers, Budgets.budget(), log);
     }
 
-    private static ClaimsView viewFor(SignedInUser user, LLMProviders providers, AIBudget budget, ActivityLog log) {
+    private static ClaimsView viewFor(SignedInUser user, LlmProviders providers, AiBudget budget, ActivityLog log) {
         var currentUser = mock(CurrentUser.class);
         when(currentUser.get()).thenReturn(user);
         when(currentUser.signal()).thenReturn(new SharedValueSignal<>(user));
@@ -400,7 +400,7 @@ class ClaimsViewTest {
                 .orElseThrow()
                 .getElement();
         var data = JsonMapper.builder().build().createObjectNode();
-        data.put("event.clipboardData.getData('text/plain')", text);
+        data.put(ElementListenerMap.getEventDataKey(ClaimsView.CLIPBOARD_TEXT), text);
         // the listener's filter, which the browser evaluates and sends along: no files in the paste
         data.put("event.clipboardData.files.length === 0", true);
         zone.getNode().getFeature(ElementListenerMap.class).fireEvent(new DomEvent(zone, "paste", data));

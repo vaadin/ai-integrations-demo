@@ -26,7 +26,7 @@ import org.springframework.util.unit.DataSize;
  * @param instance what this instance gives out in all
  */
 @ConfigurationProperties("app.ai")
-public record AIBudgetProperties(
+public record AiBudgetProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("500") int maxQuestionLength,
         @DefaultValue("20000") int maxTextLength,

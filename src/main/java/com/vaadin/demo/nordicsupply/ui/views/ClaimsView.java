@@ -33,6 +33,10 @@ import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.upload.UploadButton;
 import com.vaadin.flow.component.upload.UploadDropZone;
 import com.vaadin.flow.component.upload.UploadManager;
+import com.vaadin.flow.dom.DomEventData;
+import com.vaadin.flow.js.JsDefinition;
+import com.vaadin.flow.js.JsExpression;
+import com.vaadin.flow.js.JsSnippets;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
@@ -44,8 +48,8 @@ import com.vaadin.flow.signals.local.ValueSignal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.vaadin.demo.nordicsupply.ai.LLMProviders;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
+import com.vaadin.demo.nordicsupply.ai.LlmProviders;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
 import com.vaadin.demo.nordicsupply.ai.budget.TurnGuard;
 import com.vaadin.demo.nordicsupply.ai.budget.UsageLog;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
@@ -58,7 +62,7 @@ import com.vaadin.demo.nordicsupply.examples.ExampleDocument;
 import com.vaadin.demo.nordicsupply.examples.ExampleDocuments;
 import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.Visit;
-import com.vaadin.demo.nordicsupply.ui.components.AIPausedNotice;
+import com.vaadin.demo.nordicsupply.ui.components.AiPausedNotice;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
@@ -184,7 +188,21 @@ public class ClaimsView extends PageView implements HasReadme {
     /** The name a pasted text is read under. */
     private static final String PASTED_TEXT = "Pasted text";
 
-    private static final String CLIPBOARD_TEXT = "event.clipboardData.getData('text/plain')";
+    /**
+     * The JavaScript the browser runs on a paste: declared, so that it reaches the browser in the bundle rather than
+     * as a string to compile.
+     */
+    @JsDefinition
+    public interface ClipboardJs extends JsSnippets {
+
+        /** The pasted data of the given type, or {@code null} when the paste has none. */
+        @JsExpression("return event.clipboardData?.getData($0) || null;")
+        DomEventData<String> clipboardData(String mimeType);
+    }
+
+    /** The text of a paste, which the browser sends along with the paste event. */
+    static final DomEventData<String> CLIPBOARD_TEXT =
+            JsSnippets.of(ClipboardJs.class).clipboardData("text/plain");
 
     private final ClaimForm form;
     private final AiOrchestrator orchestrator;
@@ -209,8 +227,8 @@ public class ClaimsView extends PageView implements HasReadme {
             CustomerContactRepository contacts,
             SalesOrderRepository orders,
             ShipmentRepository shipments,
-            LLMProviders providers,
-            AIBudget budget,
+            LlmProviders providers,
+            AiBudget budget,
             CurrentUser currentUser,
             ExampleDocuments examples,
             Visit visit) {
@@ -257,7 +275,7 @@ public class ClaimsView extends PageView implements HasReadme {
         entry.addClassName("claim-entry");
         var columns = new Div(source, entry);
         columns.addClassName("claim-columns");
-        add(new AIPausedNotice(budget), columns);
+        add(new AiPausedNotice(budget), columns);
     }
 
     @Override
@@ -307,8 +325,8 @@ public class ClaimsView extends PageView implements HasReadme {
         zone.getElement().setAttribute("aria-label", "Customer message: choose or drop a file, or paste its text");
         zone.getElement()
                 .addEventListener("paste", e -> {
-                    var text = e.getEventData().get(CLIPBOARD_TEXT).asString("");
-                    if (!text.isBlank()) {
+                    var text = e.getEventData(CLIPBOARD_TEXT);
+                    if (text != null && !text.isBlank()) {
                         read(new AiAttachment(PASTED_TEXT, TEXT, text.getBytes(StandardCharsets.UTF_8)));
                     }
                 })

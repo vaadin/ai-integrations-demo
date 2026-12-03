@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
@@ -142,7 +143,8 @@ public class InsightWidget extends DashboardWidget {
      * @param type whether the widget answers with a chart or a table; it keeps that kind
      * @param title the widget's title until the model names it: the question that made it, or the saved title
      * @param db the model's way into the data, on the signed-in user's connection
-     * @param provider the model, with the widget's chat so far as its memory
+     * @param providerWithTools makes the model's provider, given the object whose {@code @Tool} methods the model may
+     *     call: the widget, which the model names it through
      * @param guard what admits a question against the budget before it is sent, and closes the turn when it ends; a
      *     guard of this widget's own, as it serves one orchestrator
      * @param userName how the chat names the user's turns
@@ -154,7 +156,7 @@ public class InsightWidget extends DashboardWidget {
             WidgetType type,
             String title,
             JdbcQueryExecutor db,
-            LlmProvider provider,
+            Function<Object, LlmProvider> providerWithTools,
             TurnGuard guard,
             String userName,
             List<ChatMessage> history,
@@ -188,12 +190,11 @@ public class InsightWidget extends DashboardWidget {
             controller = gridController;
             visual = grid;
         }
-        var builder = AiOrchestrator.builder(provider, systemPrompt(type))
+        // the widget is the model's tool for naming it
+        var builder = AiOrchestrator.builder(providerWithTools.apply(this), systemPrompt(type))
                 .withMessageList(chat.messageList())
                 .withInput(chat.messageInput())
                 .withController(controller)
-                // the widget is the model's tool for naming it
-                .withTools(this)
                 .withMetadata(DemoClock::sessionContext)
                 .withRequestInterceptor(turns.refusing(guard::admit))
                 // the wait shows where the answer will appear, also while the chat is closed
@@ -203,7 +204,7 @@ public class InsightWidget extends DashboardWidget {
                 .withUserName(userName)
                 .withAssistantName(ASSISTANT_NAME);
         if (!history.isEmpty()) {
-            // the chat and the orchestrator's own record; the provider holds the model's memory
+            // the chat, the orchestrator's own record and the model's memory, which the provider keeps
             builder.withHistory(history, Map.of());
         }
         orchestrator = builder.build();
@@ -409,7 +410,7 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * The tool the model names the widget with, registered on the orchestrator with {@code withTools}: Spring AI
+     * The tool the model names the widget with, registered on the chat client of the widget's provider: Spring AI
      * reads the method's name, its description and the parameters' descriptions into the tool definition the model is
      * sent. The model calls it during a turn, on the provider's thread, so the name is applied through
      * {@code ui.access}, as every change from that thread; a widget that left the page meanwhile keeps its name. The

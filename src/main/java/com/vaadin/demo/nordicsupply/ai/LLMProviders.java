@@ -3,8 +3,8 @@ package com.vaadin.demo.nordicsupply.ai;
 import java.util.List;
 
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
-import com.vaadin.flow.component.ai.provider.SpringAILLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
+import com.vaadin.flow.component.ai.provider.SpringAiLlmProvider;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -16,10 +16,10 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 /**
- * Where the application meets the model: an {@link LLMProvider} for every orchestrator, built on a Spring AI
+ * Where the application meets the model: an {@link LlmProvider} for every orchestrator, built on a Spring AI
  * {@link ChatClient}. The client comes from Spring AI's auto-configured builder, so the model, its options and the
  * tool-call limits are set in {@code application.properties}, and the {@code local} profile can point it at an
- * OpenAI-compatible server. {@code new SpringAILLMProvider(chatModel)} would be shorter, but builds a client of its
+ * OpenAI-compatible server. {@code new SpringAiLlmProvider(chatModel)} would be shorter, but builds a client of its
  * own that those properties do not reach.
  * <p>
  * A chat that goes on, such as a widget's, needs the model to remember its earlier turns: {@link #forChat} gives it
@@ -41,7 +41,7 @@ public class LLMProviders {
 
     /**
      * A provider for a chat that goes on. The turns so far become the model's memory, so the next question is
-     * answered in context; pass the same turns to {@code AIOrchestrator.Builder.withHistory} for the chat on screen.
+     * answered in context; pass the same turns to {@code AiOrchestrator.Builder.withHistory} for the chat on screen.
      * The memory keeps what the chat shows as answered: the question of a turn that fails is dropped, so that the
      * next question is not answered with it too. The reply streams into the chat as the model writes it, as the
      * kit's provider does by default.
@@ -49,7 +49,7 @@ public class LLMProviders {
      * @param history the chat so far, oldest first; empty for a chat that starts now
      * @return a provider with a memory of its own
      */
-    public LLMProvider forChat(List<ChatMessage> history) {
+    public LlmProvider forChat(List<ChatMessage> history) {
         var memory = MessageWindowChatMemory.builder().build();
         if (!history.isEmpty()) {
             memory.add(CHAT, history.stream().map(LLMProviders::toMessage).toList());
@@ -68,12 +68,12 @@ public class LLMProviders {
      *
      * @return a provider that sends every message alone
      */
-    public LLMProvider forSingleTurns() {
+    public LlmProvider forSingleTurns() {
         return withMemory(MessageWindowChatMemory.builder().maxMessages(1).build());
     }
 
     /** The kit's provider over a client that reads and writes the given memory, under the one conversation id. */
-    private LLMProvider withMemory(ChatMemory memory) {
+    private LlmProvider withMemory(ChatMemory memory) {
         var client = clients.clone()
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
                 .defaultAdvisors(advisors -> advisors.param(ChatMemory.CONVERSATION_ID, CHAT))
@@ -93,7 +93,7 @@ public class LLMProviders {
      * behind, and the model would answer it again with the next one; this provider drops it, as the chat's saved
      * history leaves it out too.
      */
-    private static final class ChatProvider extends SpringAILLMProvider {
+    private static final class ChatProvider extends SpringAiLlmProvider {
 
         private final transient ChatMemory memory;
 
@@ -103,7 +103,7 @@ public class LLMProviders {
         }
 
         @Override
-        public Flux<String> stream(LLMRequest request) {
+        public Flux<String> stream(LlmRequest request) {
             return super.stream(request).doOnError(error -> dropUnanswered());
         }
 

@@ -19,7 +19,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
 import com.vaadin.demo.nordicsupply.config.PackData;
 import com.vaadin.demo.nordicsupply.config.ScopedConnections;
@@ -161,7 +161,7 @@ class SavedDashboardsTest {
         var visit = visit();
 
         USERS.forEach((user, scope) -> {
-            var db = new JdbcDatabaseProvider(() -> connections.templateFor(scope), pack);
+            var db = new JdbcQueryExecutor(() -> connections.templateFor(scope), pack);
             visit.forUser(user, HELSINKI)
                     .forEach(widget -> assertThat(db.executeQuery(widget.sql()))
                             .as("%s of user %d", widget.title(), user)

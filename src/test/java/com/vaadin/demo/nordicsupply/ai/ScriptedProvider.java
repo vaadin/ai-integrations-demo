@@ -5,9 +5,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import reactor.core.publisher.Flux;
@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * prompt with the same reply, a text or a flux the test drives, and keeps the requests it was sent. A tool is one of a controller's, or a {@code @Tool}
  * method of an object registered with {@code withTools}, called through Spring AI's own callback for it.
  */
-public class ScriptedProvider implements LLMProvider {
+public class ScriptedProvider implements LlmProvider {
 
     /** A tool the model calls, and its arguments as JSON. */
     public record ToolCall(String name, String arguments) {}
@@ -27,7 +27,7 @@ public class ScriptedProvider implements LLMProvider {
 
     private final Flux<String> reply;
     private final List<ToolCall> calls;
-    private final List<LLMRequest> requests = new ArrayList<>();
+    private final List<LlmRequest> requests = new ArrayList<>();
 
     public ScriptedProvider(String reply, ToolCall... calls) {
         this(Flux.just(reply), calls);
@@ -40,7 +40,7 @@ public class ScriptedProvider implements LLMProvider {
     }
 
     @Override
-    public Flux<String> stream(LLMRequest request) {
+    public Flux<String> stream(LlmRequest request) {
         requests.add(request);
         for (var call : calls) {
             request.explicitTools().stream()
@@ -53,7 +53,7 @@ public class ScriptedProvider implements LLMProvider {
         return reply;
     }
 
-    private static ToolCallback annotatedTool(LLMRequest request, String name) {
+    private static ToolCallback annotatedTool(LlmRequest request, String name) {
         var callbacks = request.tools().length == 0
                 ? new ToolCallback[0]
                 : MethodToolCallbackProvider.builder()
@@ -67,12 +67,12 @@ public class ScriptedProvider implements LLMProvider {
     }
 
     @Override
-    public void setHistory(List<ChatMessage> history, Map<String, List<AIAttachment>> attachmentsByMessageId) {
+    public void setHistory(List<ChatMessage> history, Map<String, List<AiAttachment>> attachmentsByMessageId) {
         // a restored chat is the provider's memory to keep; this one keeps none
     }
 
     /** The requests the orchestrator sent, oldest first. */
-    public List<LLMRequest> requests() {
+    public List<LlmRequest> requests() {
         return requests;
     }
 }

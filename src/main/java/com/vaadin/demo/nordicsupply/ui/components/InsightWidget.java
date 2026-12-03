@@ -7,17 +7,17 @@ import java.util.Map;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.ai.chart.ChartAIController;
+import com.vaadin.flow.component.ai.chart.ChartAiController;
 import com.vaadin.flow.component.ai.chart.ChartConfigurationParser;
 import com.vaadin.flow.component.ai.chart.ChartState;
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.grid.AIDataRow;
-import com.vaadin.flow.component.ai.grid.GridAIController;
+import com.vaadin.flow.component.ai.grid.AiDataRow;
+import com.vaadin.flow.component.ai.grid.GridAiController;
 import com.vaadin.flow.component.ai.grid.GridState;
-import com.vaadin.flow.component.ai.orchestrator.AIController;
-import com.vaadin.flow.component.ai.orchestrator.AIOrchestrator;
+import com.vaadin.flow.component.ai.orchestrator.AiController;
+import com.vaadin.flow.component.ai.orchestrator.AiOrchestrator;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.charts.Chart;
@@ -38,7 +38,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.ai.TurnLog;
 import com.vaadin.demo.nordicsupply.ai.budget.TurnGuard;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
@@ -111,10 +111,10 @@ public class InsightWidget extends DashboardWidget {
     public record State(String sql, String json) {}
 
     private final WidgetType type;
-    private final Grid<AIDataRow> grid;
-    private final GridAIController gridController;
+    private final Grid<AiDataRow> grid;
+    private final GridAiController gridController;
     private final Chart chart;
-    private final ChartAIController chartController;
+    private final ChartAiController chartController;
     private final ChatPanel chat = new ChatPanel();
 
     /** The model's one-sentence description of the widget, in business terms; shown over its chat. */
@@ -122,7 +122,7 @@ public class InsightWidget extends DashboardWidget {
 
     private final Button ask = new Button("Edit", new SvgIcon("icons/sparkles.svg"));
     private final ProgressBar progress = new ProgressBar();
-    private final AIOrchestrator orchestrator;
+    private final AiOrchestrator orchestrator;
 
     /** The legend setting the widget last gave the chart; any other setting on the chart is the model's. */
     private Boolean legendOfTheWidget;
@@ -153,8 +153,8 @@ public class InsightWidget extends DashboardWidget {
     public InsightWidget(
             WidgetType type,
             String title,
-            JdbcDatabaseProvider db,
-            LLMProvider provider,
+            JdbcQueryExecutor db,
+            LlmProvider provider,
             TurnGuard guard,
             String userName,
             List<ChatMessage> history,
@@ -163,12 +163,12 @@ public class InsightWidget extends DashboardWidget {
         this.type = type;
         addClassName("insight-widget");
         Component visual;
-        AIController controller;
+        AiController controller;
         if (type == WidgetType.CHART) {
             chart = new Chart();
             chart.setSizeFull();
             styled(chart.getConfiguration());
-            chartController = new ChartAIController(chart, db);
+            chartController = new ChartAiController(chart, db);
             chartController.addStateChangeListener(state -> redraw());
             turns.watch(chartController);
             grid = null;
@@ -180,7 +180,7 @@ public class InsightWidget extends DashboardWidget {
             // the rows are the model's answer, not a list to pick from
             grid.setSelectionMode(Grid.SelectionMode.NONE);
             grid.setSizeFull();
-            gridController = new GridAIController(grid, db);
+            gridController = new GridAiController(grid, db);
             gridController.addStateChangeListener(state -> hideIdColumns());
             turns.watch(gridController);
             chart = null;
@@ -188,7 +188,7 @@ public class InsightWidget extends DashboardWidget {
             controller = gridController;
             visual = grid;
         }
-        var builder = AIOrchestrator.builder(provider, systemPrompt(type))
+        var builder = AiOrchestrator.builder(provider, systemPrompt(type))
                 .withMessageList(chat.messageList())
                 .withInput(chat.messageInput())
                 .withController(controller)
@@ -349,7 +349,7 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Runs the widget's query again on the connection its database provider gives now, as after a change of the
+     * Runs the widget's query again on the connection its query executor gives now, as after a change of the
      * dashboard's country filter, through the same restore a saved widget takes; nothing is sent to the model. A
      * widget that has shown no result stays as it is.
      */

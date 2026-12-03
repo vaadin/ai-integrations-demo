@@ -21,7 +21,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.signals.Signal;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.ai.LLMProviders;
 import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
 import com.vaadin.demo.nordicsupply.ai.budget.UsageLog;
@@ -333,7 +333,7 @@ public class DashboardView extends PageView implements HasReadme {
      * country it is narrowed to. Every answered turn makes the dashboard differ from the saved one.
      */
     private InsightWidget newWidget(WidgetType type, String title, List<ChatMessage> history) {
-        var db = new JdbcDatabaseProvider(() -> connections.templateFor(user.filter()), pack);
+        var db = new JdbcQueryExecutor(() -> connections.templateFor(user.filter()), pack);
         var turns = visit.turns(ownerId, ActivityView.DASHBOARD);
         var widget = new InsightWidget(
                 type,

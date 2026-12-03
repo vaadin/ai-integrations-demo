@@ -32,6 +32,7 @@ import com.vaadin.demo.nordicsupply.data.ShipmentRepository;
 import com.vaadin.demo.nordicsupply.domain.ClaimType;
 import com.vaadin.demo.nordicsupply.domain.Priority;
 import com.vaadin.demo.nordicsupply.domain.RequestedResolution;
+import com.vaadin.demo.nordicsupply.ui.TestUi;
 
 /**
  * The form offers each choice what the one before it leads to, and waits with a choice until there is something to
@@ -73,7 +74,7 @@ class ClaimFormTest {
             0);
 
     /** Held here, since the current UI is kept only weakly and a garbage collection would clear it mid-test. */
-    private final UI ui = new UI();
+    private final UI ui = TestUi.withSession();
 
     private ShipmentRepository shipments;
     private final ValueSignal<Boolean> filling = new ValueSignal<>(false);

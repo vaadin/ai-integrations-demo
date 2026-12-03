@@ -19,7 +19,7 @@ import java.awt.image.BufferedImage;
 import java.util.Collection;
 import java.util.List;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import org.springframework.stereotype.Component;
 
 import com.vaadin.demo.nordicsupply.util.Images;
@@ -88,15 +88,15 @@ public class ExampleDocuments {
 
     private static ExampleDocument pdf(String name, String kind, String country, List<Pdfs.Page> pages) {
         return new ExampleDocument(
-                new AIAttachment(name, Pdfs.MIME_TYPE, Pdfs.fromPages(pages, DocumentPainter.DPI)), kind, country);
+                new AiAttachment(name, Pdfs.MIME_TYPE, Pdfs.fromPages(pages, DocumentPainter.DPI)), kind, country);
     }
 
     private static ExampleDocument png(String name, String kind, String country, BufferedImage picture) {
-        return new ExampleDocument(new AIAttachment(name, PNG, Images.png(picture)), kind, country);
+        return new ExampleDocument(new AiAttachment(name, PNG, Images.png(picture)), kind, country);
     }
 
     private static ExampleDocument jpeg(String name, String kind, String country, BufferedImage picture) {
-        return new ExampleDocument(new AIAttachment(name, JPEG, Images.jpeg(picture, PHOTO_QUALITY)), kind, country);
+        return new ExampleDocument(new AiAttachment(name, JPEG, Images.jpeg(picture, PHOTO_QUALITY)), kind, country);
     }
 
     /**

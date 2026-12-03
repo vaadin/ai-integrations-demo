@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.RequestInterceptor.RequestInterceptEvent;
 import com.vaadin.flow.component.ai.orchestrator.RequestListener.RequestEvent;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
@@ -41,7 +41,7 @@ class TurnLogTest {
 
     @Test
     void aTurnIsRecordedAsItGoesOutWithTheNamesOfItsAttachments() {
-        var message = new AIAttachment("Wrong colour.png", "image/png", new byte[0]);
+        var message = new AiAttachment("Wrong colour.png", "image/png", new byte[0]);
 
         turns.asked(new RequestEvent("Fill in the form.", "m1", List.of(message)));
 

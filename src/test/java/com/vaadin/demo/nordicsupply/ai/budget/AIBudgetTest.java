@@ -16,7 +16,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import com.vaadin.flow.component.ai.provider.ResponseMetadata;
 import org.junit.jupiter.api.Test;
@@ -361,7 +361,7 @@ class AIBudgetTest {
                 LARS,
                 "claims",
                 "Fill in the claim form from the attached customer message.",
-                List.of(new AIAttachment(
+                List.of(new AiAttachment(
                         "Order 17.eml", "text/plain", "Three cartons missing.".getBytes(StandardCharsets.UTF_8))));
         var answer = answered(120);
         var failure = new ResponseEvent(null, new IllegalStateException("The model is down"), null);

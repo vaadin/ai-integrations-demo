@@ -25,9 +25,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import com.vaadin.flow.component.charts.Chart;
 import com.vaadin.flow.component.charts.model.ChartType;
 import com.vaadin.flow.component.charts.model.Configuration;
@@ -51,7 +51,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider.ToolCall;
 import com.vaadin.demo.nordicsupply.ai.TurnLog;
@@ -83,16 +83,16 @@ class InsightWidgetTest {
             new TurnLog(log, new ActivityLog.Author(UUID.randomUUID(), 8), ActivityView.DASHBOARD);
 
     /** A model that answers each turn as the next of the test's models would: with a scripted reply, or a failure. */
-    private final Deque<LLMProvider> answers = new ArrayDeque<>();
+    private final Deque<LlmProvider> answers = new ArrayDeque<>();
 
-    private final LLMProvider answering = new LLMProvider() {
+    private final LlmProvider answering = new LlmProvider() {
         @Override
-        public Flux<String> stream(LLMRequest request) {
+        public Flux<String> stream(LlmRequest request) {
             return answers.remove().stream(request);
         }
 
         @Override
-        public void setHistory(List<ChatMessage> history, Map<String, List<AIAttachment>> attachments) {
+        public void setHistory(List<ChatMessage> history, Map<String, List<AiAttachment>> attachments) {
             // a restored chat is the provider's memory to keep; this one keeps none
         }
     };
@@ -138,12 +138,12 @@ class InsightWidgetTest {
     }
 
     /** A widget with the given model, on the database of weekly counts, which the model's tools may query. */
-    private InsightWidget widget(WidgetType type, LLMProvider model) {
+    private InsightWidget widget(WidgetType type, LlmProvider model) {
         return widget(type, model, budget);
     }
 
     /** A widget with the given model, whose questions the given budget admits. */
-    private InsightWidget widget(WidgetType type, LLMProvider model, AIBudget admitting) {
+    private InsightWidget widget(WidgetType type, LlmProvider model, AIBudget admitting) {
         var widget = new InsightWidget(
                 type,
                 "Late shipments last month",
@@ -157,8 +157,8 @@ class InsightWidgetTest {
         return widget;
     }
 
-    private static JdbcDatabaseProvider weeklyDb() {
-        return new JdbcDatabaseProvider(() -> new JdbcTemplate(weekly), new PackData());
+    private static JdbcQueryExecutor weeklyDb() {
+        return new JdbcQueryExecutor(() -> new JdbcTemplate(weekly), new PackData());
     }
 
     /** The model's call of the naming tool, as it names the widget during a turn. */
@@ -373,7 +373,7 @@ class InsightWidgetTest {
             private boolean failed;
 
             @Override
-            public Flux<String> stream(LLMRequest request) {
+            public Flux<String> stream(LlmRequest request) {
                 var answer = super.stream(request);
                 if (!failed) {
                     failed = true;
@@ -455,7 +455,7 @@ class InsightWidgetTest {
             var widget = new InsightWidget(
                     WidgetType.CHART,
                     "Orders per week",
-                    new JdbcDatabaseProvider(connection::get, new PackData()),
+                    new JdbcQueryExecutor(connection::get, new PackData()),
                     model,
                     budget.guard("insights", UUID.randomUUID()),
                     "Lars",
@@ -523,11 +523,11 @@ class InsightWidgetTest {
     }
 
     /** A model that answers when the test says so. */
-    private static final class Waiting implements LLMProvider {
+    private static final class Waiting implements LlmProvider {
         private final Sinks.Many<String> answer = Sinks.many().unicast().onBackpressureBuffer();
 
         @Override
-        public Flux<String> stream(LLMRequest request) {
+        public Flux<String> stream(LlmRequest request) {
             return flux();
         }
 

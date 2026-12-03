@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -57,15 +57,15 @@ class LLMProvidersTest {
         return messages.stream().map(Message::getText).toList();
     }
 
-    private static void ask(LLMProvider provider, String question, Object... tools) {
-        provider.stream(new LLMProvider.LLMRequest() {
+    private static void ask(LlmProvider provider, String question, Object... tools) {
+        provider.stream(new LlmProvider.LlmRequest() {
                     @Override
                     public String userMessage() {
                         return question;
                     }
 
                     @Override
-                    public List<AIAttachment> attachments() {
+                    public List<AiAttachment> attachments() {
                         return List.of();
                     }
 

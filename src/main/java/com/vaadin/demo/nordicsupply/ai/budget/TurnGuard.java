@@ -7,7 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.RequestInterceptor;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
 import org.springframework.util.unit.DataSize;
@@ -71,7 +71,7 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
+     * For {@code AiOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
      * refuses, is answered by the chat with the reason and never sent; any other is admitted as a turn.
      */
     public void admit(RequestInterceptor.RequestInterceptEvent event) {
@@ -99,7 +99,7 @@ public final class TurnGuard {
      *     {@link #closing} must see
      * @param refused receives the sentence for the visitor
      */
-    public void admit(String prompt, List<AIAttachment> attachments, Runnable start, Consumer<String> refused) {
+    public void admit(String prompt, List<AiAttachment> attachments, Runnable start, Consumer<String> refused) {
         switch (budget.admit(request(prompt, attachments))) {
             case AIBudget.Turn admitted -> {
                 turn.set(admitted);
@@ -110,7 +110,7 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
+     * For {@code AiOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
      * that the budget has its slot back, and then passes the event on.
      *
      * @param next the view's own listener
@@ -135,7 +135,7 @@ public final class TurnGuard {
      * @param message the message as it was given
      * @return the sentence for the visitor, or empty
      */
-    public Optional<String> refusal(AIAttachment message) {
+    public Optional<String> refusal(AiAttachment message) {
         if (message.data().length > limits().maxFileSize().toBytes()) {
             return refused(message, MAX_FILE_SIZE, "A file can have at most " + fileCap() + ".");
         }
@@ -153,13 +153,13 @@ public final class TurnGuard {
                 "A message can have at most " + textCap + " characters of text; this one has " + length + ".");
     }
 
-    private Optional<String> refused(AIAttachment message, String cap, String reason) {
+    private Optional<String> refused(AiAttachment message, String cap, String reason) {
         usage.refused(request(null, List.of(message)), cap);
         return Optional.of(reason);
     }
 
     /** A request from the caller of the current request in this guard's visit and feature. */
-    private Request request(String prompt, List<AIAttachment> attachments) {
+    private Request request(String prompt, List<AiAttachment> attachments) {
         return new Request(Caller.current(visit), feature, prompt, attachments);
     }
 }

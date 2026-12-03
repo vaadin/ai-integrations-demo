@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 
 import com.vaadin.flow.component.ScrollIntoViewOption;
 import com.vaadin.flow.component.Text;
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.common.ConfidenceLevel;
 import com.vaadin.flow.component.ai.common.PageRegion;
 import com.vaadin.flow.component.ai.common.Rect;
@@ -56,14 +56,14 @@ class AttachmentViewer extends Div {
      *
      * @throws java.io.UncheckedIOException for a PDF PDFBox cannot read
      */
-    static AIAttachment shownPages(AIAttachment attachment) {
+    static AiAttachment shownPages(AiAttachment attachment) {
         if (!Pdfs.MIME_TYPE.equals(attachment.mimeType())) {
             return attachment;
         }
         var pages = Pdfs.firstPages(attachment.data(), MAX_PAGES);
         return pages == attachment.data()
                 ? attachment
-                : new AIAttachment(attachment.name(), attachment.mimeType(), pages);
+                : new AiAttachment(attachment.name(), attachment.mimeType(), pages);
     }
 
     /** Twice the PDF's own 72 dots per inch: sharp on a high-density screen at the width the column gives it. */
@@ -82,7 +82,7 @@ class AttachmentViewer extends Div {
     /** The source outlined now, or {@code null}. */
     private ValueSource shown;
 
-    AttachmentViewer(AIAttachment attachment) {
+    AttachmentViewer(AiAttachment attachment) {
         addClassName("attachment");
         var name = attachment.name();
         var mimeType = attachment.mimeType();
@@ -236,7 +236,7 @@ class AttachmentViewer extends Div {
      * A PDF page as a PNG image, rendered when the browser asks for it: outside the session's lock, and with nothing
      * kept but the PDF.
      */
-    private static DownloadHandler rendered(AIAttachment pdf, int page) {
+    private static DownloadHandler rendered(AiAttachment pdf, int page) {
         return DownloadHandler.fromInputStream(event -> {
             try (var document = Loader.loadPDF(pdf.data())) {
                 var png = Images.png(new PDFRenderer(document).renderImageWithDPI(page, DPI, ImageType.RGB));

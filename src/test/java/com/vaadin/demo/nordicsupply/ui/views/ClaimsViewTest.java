@@ -20,7 +20,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.HasValue;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dnd.DragSource;
@@ -152,7 +152,7 @@ class ClaimsViewTest {
 
         assertThat(model.requests()).singleElement().satisfies(request -> {
             assertThat(request.attachments())
-                    .extracting(AIAttachment::name)
+                    .extracting(AiAttachment::name)
                     .containsExactly(
                             ((ExampleDocument) DragSource.configure(example).getDragData()).name());
             // the session context, which the providers add to the user message for the model
@@ -250,7 +250,7 @@ class ClaimsViewTest {
         assertThat(model.requests())
                 .singleElement()
                 .satisfies(request -> assertThat(request.attachments())
-                        .extracting(AIAttachment::name, AIAttachment::mimeType)
+                        .extracting(AiAttachment::name, AiAttachment::mimeType)
                         .containsExactly(tuple("Pasted text", "text/plain")));
     }
 

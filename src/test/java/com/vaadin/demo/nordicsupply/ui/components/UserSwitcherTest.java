@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
+import com.vaadin.demo.nordicsupply.ui.TestUi;
 
 /**
  * The rail's user entry, a button, names the signed-in user, lets the session switch to another demo user, and reloads
@@ -52,7 +53,7 @@ class UserSwitcherTest {
 
     @BeforeEach
     void aUi() {
-        UI.setCurrent(ui);
+        TestUi.withSession(ui);
         when(currentUser.all()).thenReturn(List.of(TEST_USER, LARS));
         when(currentUser.signal()).thenReturn(signedIn.asReadonly());
         when(currentUser.get()).thenAnswer(invocation -> signedIn.peek());

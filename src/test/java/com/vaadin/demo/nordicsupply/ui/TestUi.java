@@ -1,8 +1,6 @@
 package com.vaadin.demo.nordicsupply.ui;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -11,24 +9,21 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
-import com.vaadin.experimental.FeatureFlags;
-import com.vaadin.experimental.TestFeatureFlags;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.page.ExtendedClientDetails;
 import com.vaadin.flow.function.DeploymentConfiguration;
 import com.vaadin.flow.router.Location;
 import com.vaadin.flow.server.Command;
-import com.vaadin.flow.server.VaadinContext;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServiceEventBus;
 import com.vaadin.flow.server.VaadinSession;
 
 /**
  * A UI for the tests that drive an orchestrator: it has a session, locked by the test's thread, whose service runs
- * every {@code ui.access} at once on that thread and has the AI components' feature flag on. Held in a field by the
- * test, since the current UI is kept only weakly and a garbage collection would otherwise clear it mid-test. A model that
- * answers on another thread has to be waited for with the session unlocked, or its {@code ui.access} never gets in.
+ * every {@code ui.access} at once on that thread. Held in a field by the test, since the current UI is kept only weakly
+ * and a garbage collection would otherwise clear it mid-test. A model that answers on another thread has to be waited
+ * for with the session unlocked, or its {@code ui.access} never gets in.
  */
 public final class TestUi {
 
@@ -36,14 +31,17 @@ public final class TestUi {
 
     /** A UI with a session, made current. */
     public static UI withSession() {
+        return withSession(new UI());
+    }
+
+    /**
+     * The given UI with a session, made current: for a test whose UI stands in for a part of its own, such as the
+     * page. A signal effect of the UI's components runs at once only while the thread holds the session's lock; under a
+     * UI without a session, it would be queued for {@code ui.access} and never run.
+     */
+    public static <T extends UI> T withSession(T ui) {
         var lock = new ReentrantLock();
-        var flags = mock(FeatureFlags.class);
-        when(flags.isEnabled(anyString())).thenReturn(true);
-        var context = mock(VaadinContext.class);
-        when(context.getAttribute(eq(TestFeatureFlags.attributeType()), any()))
-                .thenAnswer(call -> TestFeatureFlags.attribute(flags));
         var service = mock(VaadinService.class);
-        when(service.getContext()).thenReturn(context);
         // a real service always has one, and Flow reports data provider queries on it
         when(service.getEventBus()).thenReturn(new VaadinServiceEventBus(service));
         when(service.accessSession(any(), any())).thenAnswer(call -> {
@@ -57,7 +55,6 @@ public final class TestUi {
             }
         };
         session.lock();
-        var ui = new UI();
         ui.getInternals().setSession(session);
         UI.setCurrent(ui);
         return ui;

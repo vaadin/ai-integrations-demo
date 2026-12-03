@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.ai.common.AIAttachment;
-import com.vaadin.flow.component.ai.orchestrator.AIOrchestrator;
+import com.vaadin.flow.component.ai.common.AiAttachment;
+import com.vaadin.flow.component.ai.orchestrator.AiOrchestrator;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -187,7 +187,7 @@ public class ClaimsView extends PageView implements HasReadme {
     private static final String CLIPBOARD_TEXT = "event.clipboardData.getData('text/plain')";
 
     private final ClaimForm form;
-    private final AIOrchestrator orchestrator;
+    private final AiOrchestrator orchestrator;
     /** Admits each message against the budget, and closes the turn when its response comes. */
     private final TurnGuard guard;
 
@@ -226,7 +226,7 @@ public class ClaimsView extends PageView implements HasReadme {
         var turns = visit.turns(currentUser.get().id(), ActivityView.CLAIM_FORM);
         // every message is a claim of its own: the model reads it alone, and no earlier message is sent again; the
         // session context tells it the demo's date, time and weekday, which a message without a date counts from
-        orchestrator = AIOrchestrator.builder(providers.forSingleTurns(), SYSTEM_PROMPT)
+        orchestrator = AiOrchestrator.builder(providers.forSingleTurns(), SYSTEM_PROMPT)
                 .withController(form.aiController())
                 .withMetadata(DemoClock::sessionContext)
                 .withRequestListener(turns::asked)
@@ -286,7 +286,7 @@ public class ClaimsView extends PageView implements HasReadme {
         manager.setAcceptedFileExtensions(ACCEPTED.toArray(String[]::new));
         manager.setUploadHandler(UploadHandler.inMemory((file, data) -> {
             manager.clearFileList();
-            read(new AIAttachment(file.fileName(), mimeTypeOf(file.fileName()), data));
+            read(new AiAttachment(file.fileName(), mimeTypeOf(file.fileName()), data));
         }));
         // what the browser tells of a file it does not send: too large, or of a kind the form does not take
         manager.addFileRejectedListener(
@@ -309,7 +309,7 @@ public class ClaimsView extends PageView implements HasReadme {
                 .addEventListener("paste", e -> {
                     var text = e.getEventData().get(CLIPBOARD_TEXT).asString("");
                     if (!text.isBlank()) {
-                        read(new AIAttachment(PASTED_TEXT, TEXT, text.getBytes(StandardCharsets.UTF_8)));
+                        read(new AiAttachment(PASTED_TEXT, TEXT, text.getBytes(StandardCharsets.UTF_8)));
                     }
                 })
                 .addEventData(CLIPBOARD_TEXT)
@@ -407,7 +407,7 @@ public class ClaimsView extends PageView implements HasReadme {
      * so that the model reads what the user sees and no more; one PDFBox cannot read is not sent at all. The turn
      * itself starts, and is admitted, one round trip later in {@link #start}.
      */
-    private void read(AIAttachment attachment) {
+    private void read(AiAttachment attachment) {
         if (reading.peek() != null) {
             return;
         }
@@ -416,7 +416,7 @@ public class ClaimsView extends PageView implements HasReadme {
             warn(refused.get());
             return;
         }
-        AIAttachment message;
+        AiAttachment message;
         try {
             message = AttachmentViewer.shownPages(attachment);
         } catch (UncheckedIOException e) {
@@ -441,7 +441,7 @@ public class ClaimsView extends PageView implements HasReadme {
      * request is about to start and a browser that never answers leaves nothing held. Refused, the visitor is told
      * why, the message stays open to look at and the form stays empty.
      */
-    private void start(String prompt, AIAttachment message) {
+    private void start(String prompt, AiAttachment message) {
         var attachments = List.of(message);
         guard.admit(prompt, attachments, () -> orchestrator.prompt(prompt, attachments), refusal -> {
             reading.set(null);

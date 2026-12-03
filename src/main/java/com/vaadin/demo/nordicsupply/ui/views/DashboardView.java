@@ -22,8 +22,8 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.signals.Signal;
 
 import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
-import com.vaadin.demo.nordicsupply.ai.LLMProviders;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
+import com.vaadin.demo.nordicsupply.ai.LlmProviders;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
 import com.vaadin.demo.nordicsupply.ai.budget.UsageLog;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
 import com.vaadin.demo.nordicsupply.config.PackData;
@@ -34,7 +34,7 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.SavedDashboards;
 import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Visit;
-import com.vaadin.demo.nordicsupply.ui.components.AIPausedNotice;
+import com.vaadin.demo.nordicsupply.ui.components.AiPausedNotice;
 import com.vaadin.demo.nordicsupply.ui.components.CountryFilter;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 import com.vaadin.demo.nordicsupply.ui.components.InsightWidget;
@@ -120,8 +120,8 @@ public class DashboardView extends PageView implements HasReadme {
 
     private final PackData pack;
     private final ScopedConnections connections;
-    private final LLMProviders providers;
-    private final AIBudget budget;
+    private final LlmProviders providers;
+    private final AiBudget budget;
     private final CurrentUser user;
     private final SavedDashboards dashboards;
     private final Visit visit;
@@ -151,8 +151,8 @@ public class DashboardView extends PageView implements HasReadme {
     public DashboardView(
             PackData pack,
             ScopedConnections connections,
-            LLMProviders providers,
-            AIBudget budget,
+            LlmProviders providers,
+            AiBudget budget,
             CurrentUser user,
             SavedDashboards dashboards,
             Visit visit) {
@@ -213,7 +213,7 @@ public class DashboardView extends PageView implements HasReadme {
         // open, none while it is closed.
         popover.addOpenedChangeListener(
                 e -> setActive(e.isOpened() && popover.getTarget() instanceof InsightWidget widget ? widget : null));
-        add(new AIPausedNotice(budget), dashboard, popover, query);
+        add(new AiPausedNotice(budget), dashboard, popover, query);
         loadSaved();
         layout();
         // a change of the filter, made here or in another tab, runs every widget's query again on the new scope's
@@ -339,7 +339,7 @@ public class DashboardView extends PageView implements HasReadme {
                 type,
                 title,
                 db,
-                providers.forChat(history),
+                providers::forChat,
                 budget.guard("insights", visit.id()),
                 user.get().name(),
                 history,

@@ -55,8 +55,8 @@ import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider.ToolCall;
 import com.vaadin.demo.nordicsupply.ai.TurnLog;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudgetProperties.Address;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
 import com.vaadin.demo.nordicsupply.ai.budget.Budgets;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
 import com.vaadin.demo.nordicsupply.config.PackData;
@@ -85,10 +85,13 @@ class InsightWidgetTest {
     /** A model that answers each turn as the next of the test's models would: with a scripted reply, or a failure. */
     private final Deque<LlmProvider> answers = new ArrayDeque<>();
 
+    /** The object whose tools the last widget gave its model: the widget. */
+    private Object widgetTools;
+
     private final LlmProvider answering = new LlmProvider() {
         @Override
         public Flux<String> stream(LlmRequest request) {
-            return answers.remove().stream(request);
+            return withTools(answers.remove(), widgetTools).stream(request);
         }
 
         @Override
@@ -96,7 +99,7 @@ class InsightWidgetTest {
             // a restored chat is the provider's memory to keep; this one keeps none
         }
     };
-    private final AIBudget budget = Budgets.budget();
+    private final AiBudget budget = Budgets.budget();
 
     private final UI ui = TestUi.withSession();
 
@@ -143,18 +146,27 @@ class InsightWidgetTest {
     }
 
     /** A widget with the given model, whose questions the given budget admits. */
-    private InsightWidget widget(WidgetType type, LlmProvider model, AIBudget admitting) {
+    private InsightWidget widget(WidgetType type, LlmProvider model, AiBudget admitting) {
         var widget = new InsightWidget(
                 type,
                 "Late shipments last month",
                 weeklyDb(),
-                model,
+                tools -> withTools(model, tools),
                 admitting.guard("insights", UUID.randomUUID()),
                 "Lars",
                 List.of(),
                 turns);
         ui.add(widget);
         return widget;
+    }
+
+    /**
+     * The model of a widget's provider, with the widget's tools as its chat client has them: a scripted model gets them
+     * to call, and so do the models {@link #answering} hands each turn to.
+     */
+    private LlmProvider withTools(LlmProvider model, Object tools) {
+        widgetTools = tools;
+        return model instanceof ScriptedProvider scripted ? scripted.withTools(tools) : model;
     }
 
     private static JdbcQueryExecutor weeklyDb() {
@@ -456,7 +468,7 @@ class InsightWidgetTest {
                     WidgetType.CHART,
                     "Orders per week",
                     new JdbcQueryExecutor(connection::get, new PackData()),
-                    model,
+                    tools -> withTools(model, tools),
                     budget.guard("insights", UUID.randomUUID()),
                     "Lars",
                     List.of(),
@@ -604,7 +616,7 @@ class InsightWidgetTest {
                 WidgetType.GRID,
                 "Late shipments",
                 weeklyDb(),
-                answering,
+                tools -> withTools(answering, tools),
                 budget.guard("insights", UUID.randomUUID()),
                 "Lars",
                 savedChat(),

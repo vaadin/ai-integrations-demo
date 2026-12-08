@@ -4,20 +4,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.ai.chart.ChartAIController;
+import com.vaadin.flow.component.ai.chart.ChartAiController;
 import com.vaadin.flow.component.ai.chart.ChartConfigurationParser;
 import com.vaadin.flow.component.ai.chart.ChartState;
 import com.vaadin.flow.component.ai.common.ChatMessage;
-import com.vaadin.flow.component.ai.grid.AIDataRow;
-import com.vaadin.flow.component.ai.grid.GridAIController;
+import com.vaadin.flow.component.ai.grid.AiDataRow;
+import com.vaadin.flow.component.ai.grid.GridAiController;
 import com.vaadin.flow.component.ai.grid.GridState;
-import com.vaadin.flow.component.ai.orchestrator.AIController;
-import com.vaadin.flow.component.ai.orchestrator.AIOrchestrator;
+import com.vaadin.flow.component.ai.orchestrator.AiController;
+import com.vaadin.flow.component.ai.orchestrator.AiOrchestrator;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
-import com.vaadin.flow.component.ai.provider.LLMProvider;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.charts.Chart;
@@ -38,7 +39,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.ai.TurnLog;
 import com.vaadin.demo.nordicsupply.ai.budget.TurnGuard;
 import com.vaadin.demo.nordicsupply.config.DemoClock;
@@ -111,10 +112,10 @@ public class InsightWidget extends DashboardWidget {
     public record State(String sql, String json) {}
 
     private final WidgetType type;
-    private final Grid<AIDataRow> grid;
-    private final GridAIController gridController;
+    private final Grid<AiDataRow> grid;
+    private final GridAiController gridController;
     private final Chart chart;
-    private final ChartAIController chartController;
+    private final ChartAiController chartController;
     private final ChatPanel chat = new ChatPanel();
 
     /** The model's one-sentence description of the widget, in business terms; shown over its chat. */
@@ -122,7 +123,7 @@ public class InsightWidget extends DashboardWidget {
 
     private final Button ask = new Button("Edit", new SvgIcon("icons/sparkles.svg"));
     private final ProgressBar progress = new ProgressBar();
-    private final AIOrchestrator orchestrator;
+    private final AiOrchestrator orchestrator;
 
     /** The legend setting the widget last gave the chart; any other setting on the chart is the model's. */
     private Boolean legendOfTheWidget;
@@ -142,7 +143,8 @@ public class InsightWidget extends DashboardWidget {
      * @param type whether the widget answers with a chart or a table; it keeps that kind
      * @param title the widget's title until the model names it: the question that made it, or the saved title
      * @param db the model's way into the data, on the signed-in user's connection
-     * @param provider the model, with the widget's chat so far as its memory
+     * @param providerWithTools makes the model's provider, given the object whose {@code @Tool} methods the model may
+     *     call: the widget, which the model names it through
      * @param guard what admits a question against the budget before it is sent, and closes the turn when it ends; a
      *     guard of this widget's own, as it serves one orchestrator
      * @param userName how the chat names the user's turns
@@ -153,8 +155,8 @@ public class InsightWidget extends DashboardWidget {
     public InsightWidget(
             WidgetType type,
             String title,
-            JdbcDatabaseProvider db,
-            LLMProvider provider,
+            JdbcQueryExecutor db,
+            Function<Object, LlmProvider> providerWithTools,
             TurnGuard guard,
             String userName,
             List<ChatMessage> history,
@@ -163,12 +165,12 @@ public class InsightWidget extends DashboardWidget {
         this.type = type;
         addClassName("insight-widget");
         Component visual;
-        AIController controller;
+        AiController controller;
         if (type == WidgetType.CHART) {
             chart = new Chart();
             chart.setSizeFull();
             styled(chart.getConfiguration());
-            chartController = new ChartAIController(chart, db);
+            chartController = new ChartAiController(chart, db);
             chartController.addStateChangeListener(state -> redraw());
             turns.watch(chartController);
             grid = null;
@@ -180,7 +182,7 @@ public class InsightWidget extends DashboardWidget {
             // the rows are the model's answer, not a list to pick from
             grid.setSelectionMode(Grid.SelectionMode.NONE);
             grid.setSizeFull();
-            gridController = new GridAIController(grid, db);
+            gridController = new GridAiController(grid, db);
             gridController.addStateChangeListener(state -> hideIdColumns());
             turns.watch(gridController);
             chart = null;
@@ -188,12 +190,11 @@ public class InsightWidget extends DashboardWidget {
             controller = gridController;
             visual = grid;
         }
-        var builder = AIOrchestrator.builder(provider, systemPrompt(type))
+        // the widget is the model's tool for naming it
+        var builder = AiOrchestrator.builder(providerWithTools.apply(this), systemPrompt(type))
                 .withMessageList(chat.messageList())
                 .withInput(chat.messageInput())
                 .withController(controller)
-                // the widget is the model's tool for naming it
-                .withTools(this)
                 .withMetadata(DemoClock::sessionContext)
                 .withRequestInterceptor(turns.refusing(guard::admit))
                 // the wait shows where the answer will appear, also while the chat is closed
@@ -203,7 +204,7 @@ public class InsightWidget extends DashboardWidget {
                 .withUserName(userName)
                 .withAssistantName(ASSISTANT_NAME);
         if (!history.isEmpty()) {
-            // the chat and the orchestrator's own record; the provider holds the model's memory
+            // the chat, the orchestrator's own record and the model's memory, which the provider keeps
             builder.withHistory(history, Map.of());
         }
         orchestrator = builder.build();
@@ -349,7 +350,7 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Runs the widget's query again on the connection its database provider gives now, as after a change of the
+     * Runs the widget's query again on the connection its query executor gives now, as after a change of the
      * dashboard's country filter, through the same restore a saved widget takes; nothing is sent to the model. A
      * widget that has shown no result stays as it is.
      */
@@ -409,7 +410,7 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * The tool the model names the widget with, registered on the orchestrator with {@code withTools}: Spring AI
+     * The tool the model names the widget with, registered on the chat client of the widget's provider: Spring AI
      * reads the method's name, its description and the parameters' descriptions into the tool definition the model is
      * sent. The model calls it during a turn, on the provider's thread, so the name is applied through
      * {@code ui.access}, as every change from that thread; a widget that left the page meanwhile keeps its name. The

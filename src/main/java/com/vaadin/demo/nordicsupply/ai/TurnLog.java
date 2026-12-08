@@ -3,11 +3,11 @@ package com.vaadin.demo.nordicsupply.ai;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
 
-import com.vaadin.flow.component.ai.chart.ChartAIController;
+import com.vaadin.flow.component.ai.chart.ChartAiController;
 import com.vaadin.flow.component.ai.chart.ChartState;
-import com.vaadin.flow.component.ai.common.AIAttachment;
-import com.vaadin.flow.component.ai.form.FormAIController;
-import com.vaadin.flow.component.ai.grid.GridAIController;
+import com.vaadin.flow.component.ai.common.AiAttachment;
+import com.vaadin.flow.component.ai.form.FormAiController;
+import com.vaadin.flow.component.ai.grid.GridAiController;
 import com.vaadin.flow.component.ai.orchestrator.RequestInterceptor;
 import com.vaadin.flow.component.ai.orchestrator.RequestListener;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
@@ -50,7 +50,7 @@ public class TurnLog {
     private volatile boolean underWay;
 
     /** The chart this log watches, if it watches one. */
-    private ChartAIController chart;
+    private ChartAiController chart;
 
     /** That chart as the model could read it when the latest turn was asked, to tell what the turn changed. */
     private ChartReading chartAsAsked = ChartReading.NONE;
@@ -62,14 +62,14 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withRequestListener}: records the prompt as it goes out, with the names of its
+     * For {@code AiOrchestrator.Builder.withRequestListener}: records the prompt as it goes out, with the names of its
      * attachments and what else the view's model may read, and notes how a watched chart stands before the turn.
      */
     public void asked(RequestListener.RequestEvent event) {
         var prompt = event.getUserMessage();
         if (!event.getAttachments().isEmpty()) {
             prompt += "\n\nAttached: "
-                    + event.getAttachments().stream().map(AIAttachment::name).collect(Collectors.joining(", "));
+                    + event.getAttachments().stream().map(AiAttachment::name).collect(Collectors.joining(", "));
         }
         if (chart != null) {
             chartAsAsked = ChartReading.of(chart.getState());
@@ -79,7 +79,7 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withRequestListener}, around the view's own listener: records the prompt, then
+     * For {@code AiOrchestrator.Builder.withRequestListener}, around the view's own listener: records the prompt, then
      * passes the event on.
      */
     public RequestListener asking(RequestListener next) {
@@ -90,7 +90,7 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withResponseListener}, around the view's own listener: records how the turn
+     * For {@code AiOrchestrator.Builder.withResponseListener}, around the view's own listener: records how the turn
      * ended, then passes the event on.
      */
     public ResponseListener ending(ResponseListener next) {
@@ -101,7 +101,7 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withRequestInterceptor}, around the view's own rules: runs them, and records a
+     * For {@code AiOrchestrator.Builder.withRequestInterceptor}, around the view's own rules: runs them, and records a
      * prompt they refuse with the reason the chat gives, keeping the first 500 characters of it. A verdict the rules
      * postpone is not followed; the demo's rules decide at once.
      */
@@ -115,7 +115,7 @@ public class TurnLog {
     }
 
     /** Records what the model proposed in each turn of a table: the query the grid shows. */
-    public void watch(GridAIController controller) {
+    public void watch(GridAiController controller) {
         controller.addStateChangeListener(state -> proposed(state.query()));
     }
 
@@ -124,7 +124,7 @@ public class TurnLog {
      * it, the queries it draws or the configuration it is drawn with, which holds none of the values. A turn that
      * changed neither keeps its answer.
      */
-    public void watch(ChartAIController controller) {
+    public void watch(ChartAiController controller) {
         chart = controller;
         controller.addStateChangeListener(state -> {
             var changed = ChartReading.of(state).changedSince(chartAsAsked);
@@ -138,7 +138,7 @@ public class TurnLog {
      * Records what the model proposed in each turn of a form: the form as the AI left it, in the form's own words. The
      * form filler reports each field a turn changed once the turn has ended.
      */
-    public void watch(FormAIController controller, SerializableSupplier<String> form) {
+    public void watch(FormAiController controller, SerializableSupplier<String> form) {
         controller.addFieldValueChangeListener(event -> proposed(form.get()));
     }
 

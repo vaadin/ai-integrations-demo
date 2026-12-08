@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import com.vaadin.flow.component.ai.provider.ResponseMetadata;
 import org.junit.jupiter.api.AfterEach;
@@ -118,7 +118,7 @@ class UsageLogTest {
     @Test
     void aFailedTurnKeepsItsExceptionAndItsAttachmentsByNameAndSize() throws IOException {
         var usage = writing();
-        var message = new AIAttachment("Order 17.eml", "text/plain", "Three cartons missing.".getBytes(UTF_8));
+        var message = new AiAttachment("Order 17.eml", "text/plain", "Three cartons missing.".getBytes(UTF_8));
 
         usage.turnEnded(
                 new Request(CALLER, "claims", "Fill in the claim form.", List.of(message)),
@@ -156,7 +156,7 @@ class UsageLogTest {
         usage.refused(new Request(CALLER, "insights", "Open claims by type", List.of()), "address.turns-per-day");
         usage.refused(
                 new Request(
-                        CALLER, "claims", null, List.of(new AIAttachment("scan.pdf", "application/pdf", new byte[12]))),
+                        CALLER, "claims", null, List.of(new AiAttachment("scan.pdf", "application/pdf", new byte[12]))),
                 "max-file-size");
 
         var events = events();

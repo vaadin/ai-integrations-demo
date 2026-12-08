@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.vaadin.demo.nordicsupply.ai.JdbcDatabaseProvider;
+import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
@@ -179,12 +179,12 @@ class ScopedConnectionsTest {
     /** The model reads what the lists show: as Lars, 805 customers and 4 191 orders. */
     @Test
     void theModelSeesTheRowsTheListsShow() {
-        var provider = new JdbcDatabaseProvider(() -> connections.templateFor(Scopes.FI_EE), pack);
+        var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
 
-        assertThat(provider.executeQuery("SELECT COUNT(*) AS n FROM customers"))
+        assertThat(executor.executeQuery("SELECT COUNT(*) AS n FROM customers"))
                 .singleElement()
                 .satisfies(row -> assertThat(row.get("N")).isEqualTo(805L));
-        assertThat(provider.executeQuery("SELECT COUNT(*) AS n FROM orders"))
+        assertThat(executor.executeQuery("SELECT COUNT(*) AS n FROM orders"))
                 .singleElement()
                 .satisfies(row -> assertThat(row.get("N")).isEqualTo(4_191L));
     }
@@ -217,15 +217,15 @@ class ScopedConnectionsTest {
     /** A table out of the account's rights and one that does not exist read alike, so neither confirms a name. */
     @Test
     void aForbiddenAndAMissingNameReadAlikeToTheModel() {
-        var provider = new JdbcDatabaseProvider(() -> connections.templateFor(Scopes.FI_EE), pack);
+        var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
 
-        assertThatThrownBy(() -> provider.executeQuery("SELECT COUNT(*) FROM public.users"))
+        assertThatThrownBy(() -> executor.executeQuery("SELECT COUNT(*) FROM public.users"))
                 .hasMessage("Query failed: nothing named PUBLIC.USERS is available on this connection;"
                         + " the schema text lists what you can read");
-        assertThatThrownBy(() -> provider.executeQuery("SELECT COUNT(*) FROM public.nothing"))
+        assertThatThrownBy(() -> executor.executeQuery("SELECT COUNT(*) FROM public.nothing"))
                 .hasMessage("Query failed: nothing named NOTHING is available on this connection;"
                         + " the schema text lists what you can read");
-        assertThatThrownBy(() -> provider.executeQuery("SELECT COUNT(*) FROM elsewhere.customers"))
+        assertThatThrownBy(() -> executor.executeQuery("SELECT COUNT(*) FROM elsewhere.customers"))
                 .hasMessage("Query failed: nothing named ELSEWHERE is available on this connection;"
                         + " the schema text lists what you can read");
     }

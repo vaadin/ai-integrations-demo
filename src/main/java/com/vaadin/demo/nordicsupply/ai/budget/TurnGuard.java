@@ -7,14 +7,14 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.RequestInterceptor;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
 import org.springframework.util.unit.DataSize;
 
 /**
  * What a feature puts before its turns in one visit, so that its view need not: each question or message is admitted
- * against the {@link AIBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
+ * against the {@link AiBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
  * turn is closed when its response comes. A refusal by one of the guard's own caps goes to the {@link UsageLog}, as the
  * budget's refusals and turns do. One guard serves one orchestrator, which runs one turn at a time. Admission happens
  * on the request thread, where the caller can be read; the close comes on the provider's thread.
@@ -33,15 +33,15 @@ public final class TurnGuard {
     private static final long KILOBYTE = DataSize.ofKilobytes(1).toBytes();
     private static final long MEGABYTE = DataSize.ofMegabytes(1).toBytes();
 
-    private final AIBudget budget;
+    private final AiBudget budget;
     private final UsageLog usage;
     private final String feature;
     private final UUID visit;
 
     /** The turn under way, until its response closes it; {@code null} between turns. */
-    private final AtomicReference<AIBudget.Turn> turn = new AtomicReference<>();
+    private final AtomicReference<AiBudget.Turn> turn = new AtomicReference<>();
 
-    TurnGuard(AIBudget budget, UsageLog usage, String feature, UUID visit) {
+    TurnGuard(AiBudget budget, UsageLog usage, String feature, UUID visit) {
         this.budget = budget;
         this.usage = usage;
         this.feature = feature;
@@ -49,7 +49,7 @@ public final class TurnGuard {
     }
 
     /** The caps a view applies itself, such as the length its fields take. */
-    public AIBudgetProperties limits() {
+    public AiBudgetProperties limits() {
         return budget.limits();
     }
 
@@ -71,7 +71,7 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
+     * For {@code AiOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
      * refuses, is answered by the chat with the reason and never sent; any other is admitted as a turn.
      */
     public void admit(RequestInterceptor.RequestInterceptEvent event) {
@@ -84,8 +84,8 @@ public final class TurnGuard {
             return;
         }
         switch (budget.admit(request)) {
-            case AIBudget.Refusal refused -> event.reject(refused.reason());
-            case AIBudget.Turn admitted -> turn.set(admitted);
+            case AiBudget.Refusal refused -> event.reject(refused.reason());
+            case AiBudget.Turn admitted -> turn.set(admitted);
         }
     }
 
@@ -99,18 +99,18 @@ public final class TurnGuard {
      *     {@link #closing} must see
      * @param refused receives the sentence for the visitor
      */
-    public void admit(String prompt, List<AIAttachment> attachments, Runnable start, Consumer<String> refused) {
+    public void admit(String prompt, List<AiAttachment> attachments, Runnable start, Consumer<String> refused) {
         switch (budget.admit(request(prompt, attachments))) {
-            case AIBudget.Turn admitted -> {
+            case AiBudget.Turn admitted -> {
                 turn.set(admitted);
                 start.run();
             }
-            case AIBudget.Refusal refusal -> refused.accept(refusal.reason());
+            case AiBudget.Refusal refusal -> refused.accept(refusal.reason());
         }
     }
 
     /**
-     * For {@code AIOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
+     * For {@code AiOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
      * that the budget has its slot back, and then passes the event on.
      *
      * @param next the view's own listener
@@ -135,7 +135,7 @@ public final class TurnGuard {
      * @param message the message as it was given
      * @return the sentence for the visitor, or empty
      */
-    public Optional<String> refusal(AIAttachment message) {
+    public Optional<String> refusal(AiAttachment message) {
         if (message.data().length > limits().maxFileSize().toBytes()) {
             return refused(message, MAX_FILE_SIZE, "A file can have at most " + fileCap() + ".");
         }
@@ -153,13 +153,13 @@ public final class TurnGuard {
                 "A message can have at most " + textCap + " characters of text; this one has " + length + ".");
     }
 
-    private Optional<String> refused(AIAttachment message, String cap, String reason) {
+    private Optional<String> refused(AiAttachment message, String cap, String reason) {
         usage.refused(request(null, List.of(message)), cap);
         return Optional.of(reason);
     }
 
     /** A request from the caller of the current request in this guard's visit and feature. */
-    private Request request(String prompt, List<AIAttachment> attachments) {
+    private Request request(String prompt, List<AiAttachment> attachments) {
         return new Request(Caller.current(visit), feature, prompt, attachments);
     }
 }

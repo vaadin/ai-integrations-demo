@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.RequestInterceptor.RequestInterceptEvent;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import org.junit.jupiter.api.Test;
@@ -38,10 +38,10 @@ class TurnGuardTest {
     @Test
     void aFileOverTheCapIsRefused() {
         var cap = 10 * 1024 * 1024;
-        var tooLarge = new AIAttachment("photo.jpg", "image/jpeg", new byte[cap + 1]);
+        var tooLarge = new AiAttachment("photo.jpg", "image/jpeg", new byte[cap + 1]);
 
         assertThat(guard.refusal(tooLarge)).contains("A file can have at most 10 MB.");
-        assertThat(guard.refusal(new AIAttachment("photo.jpg", "image/jpeg", new byte[cap])))
+        assertThat(guard.refusal(new AiAttachment("photo.jpg", "image/jpeg", new byte[cap])))
                 .isEmpty();
         // no prompt has been made of a message refused before it is read
         verify(usage).refused(new Request(CALLER, "claims", null, List.of(tooLarge)), "max-file-size");
@@ -52,7 +52,7 @@ class TurnGuardTest {
     void aFileCapIsNamedAsItWasSet() {
         var kilobytes = Budgets.withMaxFileSize(DataSize.ofKilobytes(300)).guard("claims", VISIT);
 
-        assertThat(kilobytes.refusal(new AIAttachment("scan.pdf", "application/pdf", new byte[300 * 1024 + 1])))
+        assertThat(kilobytes.refusal(new AiAttachment("scan.pdf", "application/pdf", new byte[300 * 1024 + 1])))
                 .contains("A file can have at most 300 KB.");
         assertThat(guard.fileCap()).isEqualTo("10 MB");
         assertThat(Budgets.withMaxFileSize(DataSize.ofBytes(1500))
@@ -64,10 +64,10 @@ class TurnGuardTest {
     /** The cap on a text holds for an uploaded file as for a pasted text; a PDF or an image is bounded otherwise. */
     @Test
     void aTextOverTheCapIsRefusedAndAPdfIsNotCappedAsText() {
-        var longText = new AIAttachment(
+        var longText = new AiAttachment(
                 "Order 17.eml", "text/plain", "x".repeat(50_000).getBytes(UTF_8));
-        var shortText = new AIAttachment("note.txt", "text/plain", "Three cartons missing.".getBytes(UTF_8));
-        var longPdf = new AIAttachment("scan.pdf", "application/pdf", new byte[60_000]);
+        var shortText = new AiAttachment("note.txt", "text/plain", "Three cartons missing.".getBytes(UTF_8));
+        var longPdf = new AiAttachment("scan.pdf", "application/pdf", new byte[60_000]);
 
         assertThat(guard.refusal(longText))
                 .contains("A message can have at most 20000 characters of text; this one has 50000.");
@@ -96,7 +96,7 @@ class TurnGuardTest {
      */
     @Test
     void aTurnTheViewStartsGoesToTheUsageLogWithItsPromptAndMessage() {
-        var message = new AIAttachment("Order 17.eml", "text/plain", "Three cartons missing.".getBytes(UTF_8));
+        var message = new AiAttachment("Order 17.eml", "text/plain", "Three cartons missing.".getBytes(UTF_8));
         var started = new AtomicBoolean();
         var answer = new ResponseEvent("Done.", null, null);
 
@@ -115,7 +115,7 @@ class TurnGuardTest {
     /** Within the caps nothing goes to the usage log until a turn ends. */
     @Test
     void aMessageWithinTheCapsIsNotRecordedAsRefused() {
-        guard.refusal(new AIAttachment("note.txt", "text/plain", "Three cartons missing.".getBytes(UTF_8)));
+        guard.refusal(new AiAttachment("note.txt", "text/plain", "Three cartons missing.".getBytes(UTF_8)));
 
         verifyNoInteractions(usage);
     }

@@ -20,6 +20,7 @@ AI agents tend to write comments that sound clever instead of being clear. Do no
 | A paraphrase of a term that developers know | `what the browser tells of a file it does not send` | `The browser rejects a file that is too large or has an unsupported type.` |
 | A noun phrase with a relative clause instead of a sentence | `A budget on the given clock, whose zone decides when the day turns` | `Creates a budget that uses the given clock. The daily limits reset at midnight in the clock's time zone.` |
 | Several facts chained with semicolons and colons | `Admitted, the turn starts; refused, the view is told why.` | `Runs {@code start} when the request is allowed. Otherwise passes the reason to {@code refused}.` |
+| A denial that only sets up the next sentence ("not X, but Y") | `They are not the security control. The grants of the database account are.` | `Access control is the job of the database account's grants.` |
 | Literary or old-fashioned grammar | `so that its view need not`, `whatever became of the view`, `if so`, `as the budget's refusals do` | Say it directly, or leave it out. |
 
 ### Rules

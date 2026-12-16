@@ -30,16 +30,16 @@ import com.vaadin.demo.nordicsupply.util.Errors;
  * AI components use for their database tools.
  * <p>
  * The model reads the schema text from {@link #getSchema()} and writes a query. The rows of the query go to the
- * component that requested them, a grid or a chart. The model never receives rows. It receives only the tool's
- * confirmation or, when a query fails, an error text that helps it to correct the query.
+ * component that requested them, a grid or a chart. The model receives only the tool's confirmation or, when a query
+ * fails, an error text that helps it to correct the query. It does not receive rows.
  * <p>
  * Every query runs on a read-only connection whose database account can read only the views of the selected region or
  * country (see {@code ScopedConnections}). The executor gets the connection from the supplier on every query, so a
  * change of the user or of the country filter applies to the next query.
  * <p>
  * {@link #executeQuery} rejects some statements before they reach the database. These checks give the model a clear
- * error text and protect the in-memory database from queries that need too much memory. They are not the security
- * control. The grants of the database account are.
+ * error text and protect the in-memory database from queries that need too much memory. Access control is the job of
+ * the database account's grants.
  */
 public class JdbcQueryExecutor implements QueryExecutor {
 

@@ -68,22 +68,14 @@ import com.vaadin.demo.nordicsupply.domain.RequestedResolution;
  * the same way as a value that a user enters.
  * <p>
  * Some fields depend on another field. The contact and order fields offer the contacts and orders of the selected
- * customer. The shipment field offers the shipments of the selected order. Each of these fields is disabled until the
- * field it depends on has a value. The system prompt in {@code ClaimsView} tells the model to fill the fields in this
- * order. When an order has exactly one shipment, the form selects it.
- * <p>
- * The Create button is enabled when the form is valid and the AI is not filling it in. The demo does not save claims.
- * Create shows a confirmation, clears the form and fires a {@link CreatedEvent}.
- * <p>
- * The form fires a {@link SourceEvent} with the source of the focused field's value, so that the view can highlight
- * the source in the message.
+ * customer. The shipment field offers the shipments of the selected order. The system prompt in {@code ClaimsView}
+ * tells the model to fill the fields in this order.
  */
 class ClaimForm extends Div {
 
     /**
-     * Fired when the focus moves to another field or the value of the focused field changes. The event has the source
-     * that the AI reported for the value of the focused field. The source is empty when no field has the focus or
-     * when the AI did not set the value.
+     * Has the source that the AI reported for the value of the focused field. The source is empty when no field has
+     * the focus or when the AI did not set the value.
      */
     static class SourceEvent extends ComponentEvent<ClaimForm> {
 
@@ -99,7 +91,7 @@ class ClaimForm extends Div {
         }
     }
 
-    /** Fired after the user created a claim. The form is already cleared when listeners run. */
+    /** The form is already cleared when listeners run. */
     static class CreatedEvent extends ComponentEvent<ClaimForm> {
 
         private final String claim;
@@ -109,7 +101,6 @@ class ClaimForm extends Div {
             this.claim = claim;
         }
 
-        /** Returns the created claim in the format of {@link ClaimForm#summary}. */
         String getClaim() {
             return claim;
         }
@@ -214,7 +205,6 @@ class ClaimForm extends Div {
         }
     }
 
-    /** The maximum length of a description. It is the size of the {@code description} column of the claims table. */
     static final int DESCRIPTION_LENGTH = 1000;
 
     private final ComboBox<CustomerRepository.Option> customer = new ComboBox<>("Customer");
@@ -238,20 +228,12 @@ class ClaimForm extends Div {
     private final transient ShipmentRepository shipments;
     private final List<String> countries;
 
-    /** Connects the fields to the AI orchestrator. It also stores the source of each value that the AI set. */
     private final FormAiController controller;
 
-    /** The field that has the focus, or {@code null}. The form reports the source of this field's value. */
     private HasValue<?, ?> focused;
 
-    /** Whether an AI request changed a field since the form was last cleared. */
     private final ValueSignal<Boolean> filledByAi = new ValueSignal<>(false);
 
-    /**
-     * @param countries the countries of the selected demo user's region. The customer field offers only customers
-     *     from these countries.
-     * @param filling whether an AI request is filling in the form. The Create button is disabled during that time.
-     */
     ClaimForm(
             CustomerRepository customers,
             CustomerContactRepository contacts,
@@ -271,7 +253,6 @@ class ClaimForm extends Div {
         cascade();
         followFocus();
 
-        // The layout has six columns. A row has two fields, three fields, or the description alone.
         fields.setAutoResponsive(true);
         fields.setExpandColumns(true);
         fields.setExpandFields(true);
@@ -300,16 +281,14 @@ class ClaimForm extends Div {
         create.addThemeVariants(ButtonVariant.PRIMARY, ButtonVariant.LARGE);
         create.addClassName("create");
         create.setWidthFull();
-        // Create is enabled when the binder reports no validation error and no AI request is running.
         var valid = binder.validationStatusSignal().map(BinderValidationStatus::isOk);
         create.bindEnabled(Signal.computed(() -> valid.get() && !filling.get()));
         add(fields, create);
     }
 
     /**
-     * Returns the controller that connects this form to an AI orchestrator. Pass it to
-     * {@code AiOrchestrator.Builder.withController}. The controller gives the model the tools that read and fill the
-     * fields. It keeps the state of one running request, so use it for one orchestrator only.
+     * Returns the controller to pass to {@code AiOrchestrator.Builder.withController}. It keeps the state of one
+     * running request, so use it for one orchestrator only.
      */
     FormAiController aiController() {
         return controller;
@@ -317,13 +296,11 @@ class ClaimForm extends Div {
 
     private void configureAi() {
         controller.setSourceTrackingEnabled(true);
-        // The popover of a field's AI badge shows the model's reasoning and the text that it read the value from.
         controller.setFieldMarkerPopoverContentProvider(change -> change.getFieldSource()
                 .filter(source -> !source.extracts().isEmpty())
                 .map(ClaimForm::sourceSummary)
                 .orElse(null));
-        // The controller calls this listener for each field that an AI request changed. When that field has the
-        // focus, the form reports the source of the new value.
+        // The controller calls this listener for each field that an AI request changed.
         controller.addFieldValueChangeListener(e -> {
             filledByAi.set(true);
             if (e.getField() == focused) {
@@ -377,16 +354,11 @@ class ClaimForm extends Div {
                                 + " names but the reporter's. At most " + DESCRIPTION_LENGTH + " characters.");
     }
 
-    /** Resets all fields to the values of a new {@link Draft}. The priority is then Normal. */
     void clear() {
         binder.readBean(new Draft());
         filledByAi.set(false);
     }
 
-    /**
-     * Returns a signal that is {@code true} after an AI request changed a field, and {@code false} after the form was
-     * cleared.
-     */
     Signal<Boolean> filledByAi() {
         return filledByAi.asReadonly();
     }
@@ -436,7 +408,6 @@ class ClaimForm extends Div {
         // writes an earlier date, the form filler returns the validation error to the model. The model can then
         // correct the date in the same request.
         neededBy.setMin(LocalDate.now(DemoClock.CLOCK));
-        // Dates use the ISO format, like the tables in the other views.
         neededBy.setI18n(new DatePicker.DatePickerI18n()
                 .setDateFormat("yyyy-MM-dd")
                 .setMinErrorMessage("The date cannot be in the past"));
@@ -470,10 +441,6 @@ class ClaimForm extends Div {
         clear();
     }
 
-    /**
-     * Sets up the dependent fields. The contact and order fields offer the contacts and orders of the selected
-     * customer. The shipment field offers the shipments of the selected order.
-     */
     private void cascade() {
         offer(reportedBy, List.of(), false);
         offer(order, List.of(), false);
@@ -483,7 +450,6 @@ class ClaimForm extends Div {
             offer(reportedBy, contactsOf(chosen), chosen != null);
             offer(order, ordersOf(chosen), chosen != null);
         });
-        // When the order has exactly one shipment, the form selects it.
         order.addValueChangeListener(e -> {
             var delivered = shipmentsOf(e.getValue());
             offer(shipment, delivered, e.getValue() != null);
@@ -493,7 +459,6 @@ class ClaimForm extends Div {
         });
     }
 
-    /** Clears a dependent field, sets its items, and enables or disables it. */
     private static <T> void offer(ComboBox<T> field, List<T> items, boolean enabled) {
         field.clear();
         field.setItems(items);
@@ -502,8 +467,7 @@ class ClaimForm extends Div {
 
     /**
      * Creates the options that the AI can select in a dependent field. They are the items that the combo box holds at
-     * the time of the lookup, so they change with the selected customer or order. The model sees each item with the
-     * given label and can filter the items by it.
+     * the time of the lookup, so they change with the selected customer or order.
      */
     private static <T> ValueOptions<T> offered(ComboBox<T> field, ItemLabelGenerator<T> label) {
         return ValueOptions.forField(field)
@@ -536,11 +500,6 @@ class ClaimForm extends Div {
         fireEvent(new CreatedEvent(this, created));
     }
 
-    /**
-     * Returns the current values as text, one line per non-empty field in the format {@code Label: value}. The form
-     * does not have to be valid. The activity log stores this text for the values that the AI filled in and for a
-     * claim that the user created.
-     */
     String summary() {
         var lines = new ArrayList<String>();
         shown(lines, customer, customer.getItemLabelGenerator());
@@ -556,7 +515,6 @@ class ClaimForm extends Div {
         return String.join("\n", lines);
     }
 
-    /** Adds a line to {@link #summary} for a field that is not empty. {@code shown} converts the value to text. */
     private static <V, F extends HasValue<?, V> & HasLabel> void shown(
             List<String> lines, F field, Function<V, String> shown) {
         if (!field.isEmpty()) {
@@ -564,21 +522,18 @@ class ClaimForm extends Div {
         }
     }
 
-    /** Adds a listener for the source of the focused field's value. See {@link SourceEvent}. */
     Registration addSourceListener(ComponentEventListener<SourceEvent> listener) {
         return addListener(SourceEvent.class, listener);
     }
 
-    /** Adds a listener that runs after the user created a claim. See {@link CreatedEvent}. */
     Registration addCreatedListener(ComponentEventListener<CreatedEvent> listener) {
         return addListener(CreatedEvent.class, listener);
     }
 
     /**
-     * Tracks which bound field has the focus, and fires a {@link SourceEvent} with the source of its value. The form
-     * listens to the DOM events {@code focusin} and {@code focusout}, because every field fires them, including the
-     * radio button group. The form also fires the event when the value of the focused field changes, because a value
-     * that the user edited has no AI source.
+     * The form listens to the DOM events {@code focusin} and {@code focusout}, because every field fires them,
+     * including the radio button group. It also fires a {@link SourceEvent} when the value of the focused field
+     * changes, because a value that the user edited has no AI source.
      */
     private void followFocus() {
         binder.getFields().forEach(field -> {
@@ -606,7 +561,6 @@ class ClaimForm extends Div {
         fireEvent(new SourceEvent(this, source));
     }
 
-    /** Returns the notification text that Create shows: the customer, the claim type, the priority and the amount. */
     static String confirmation(Draft draft, Locale locale) {
         var amount = draft.getClaimedAmount() == null
                 ? ""
@@ -616,10 +570,6 @@ class ClaimForm extends Div {
                 + ". The demo does not save claims, so the form starts over.";
     }
 
-    /**
-     * Creates the popover content for a value: the model's reasoning, when it gave one, and then each snippet in
-     * quotation marks on its own line.
-     */
     private static Component sourceSummary(ValueSource source) {
         var summary = new Div();
         summary.addClassName("source-extracts");
@@ -632,10 +582,6 @@ class ClaimForm extends Div {
         return summary;
     }
 
-    /**
-     * Returns the display text of an enum constant, for example "Missing items" for {@code MISSING_ITEMS}. Returns an
-     * empty string for {@code null}.
-     */
     static String label(Enum<?> constant) {
         if (constant == null) {
             return "";
@@ -643,7 +589,6 @@ class ClaimForm extends Div {
         return StringUtils.capitalize(constant.name().replace('_', ' ').toLowerCase(Locale.ROOT));
     }
 
-    /** Returns the options whose model label contains the filter, ignoring case. An empty filter matches all. */
     private static <T> List<T> matching(List<T> options, String filter, int limit, Function<T, String> label) {
         var term = filter == null ? "" : filter.strip().toLowerCase(Locale.ROOT);
         return options.stream()

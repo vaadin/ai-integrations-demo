@@ -53,7 +53,6 @@ public class FeedbackDialog extends Dialog {
         this(slackFeedback, feedbackLimit, visit, currentUser, Thread::startVirtualThread);
     }
 
-    /** Creates a dialog that sends on the given executor. Tests use it to control when a send runs. */
     FeedbackDialog(
             SlackFeedback slackFeedback,
             FeedbackLimit feedbackLimit,
@@ -68,7 +67,6 @@ public class FeedbackDialog extends Dialog {
         addClassName("feedback");
         setHeaderTitle("Give Feedback");
         setWidth("32rem");
-        // The height is fixed, so that the dialog and its buttons do not move while the text grows.
         setHeight("36rem");
 
         var intro = new Paragraph(
@@ -81,7 +79,6 @@ public class FeedbackDialog extends Dialog {
                 .setRequiredErrorMessage("Write your feedback first")
                 .setMaxLengthErrorMessage("At most " + MAX_FEEDBACK_LENGTH + " characters"));
         feedbackField.setWidthFull();
-        // The dialog moves the focus to a field with autofocus each time it opens.
         feedbackField.setAutofocus(true);
         feedbackField.setValueChangeMode(ValueChangeMode.EAGER);
         feedbackField.setHelperText(counterText(""));
@@ -137,7 +134,6 @@ public class FeedbackDialog extends Dialog {
         return text.length() == MAX_FEEDBACK_LENGTH ? counter + ". More text is not added." : counter;
     }
 
-    /** Returns the host of the current request, without the scheme, followed by the route of the current view. */
     private static String currentPage() {
         var route = "/" + UI.getCurrent().getActiveViewLocation().getPath();
         var request = VaadinServletRequest.getCurrent();
@@ -173,7 +169,6 @@ public class FeedbackDialog extends Dialog {
             } catch (FeedbackNotSentException e) {
                 // SlackFeedback has logged the reason.
             } finally {
-                // This also runs after an unexpected exception, so that the dialog is unlocked.
                 showOutcome.accept(sent);
             }
         });
@@ -244,7 +239,6 @@ public class FeedbackDialog extends Dialog {
         Notification.show("Thank you. Your feedback has been sent.").addThemeVariants(NotificationVariant.SUCCESS);
     }
 
-    /** A text area that makes the protected {@code validate()} public. */
     private static final class ValidatableTextArea extends TextArea {
 
         @Override

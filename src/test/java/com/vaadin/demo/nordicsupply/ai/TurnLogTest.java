@@ -58,7 +58,6 @@ class TurnLogTest {
         verify(log).ended(42L, "A table of open claims.", "STOP", 900, 40);
     }
 
-    /** A provider's error message can contain the API key, so the log keeps only the class name of the error. */
     @Test
     void recordsErrorClassWithoutMessage() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
@@ -68,10 +67,7 @@ class TurnLogTest {
         verify(log).ended(42L, "Failed: IllegalStateException", null, null, null);
     }
 
-    /**
-     * When the interceptor throws, the orchestrator calls the response listener although no request started. Such an
-     * event must not change the log row of the previous request.
-     */
+    /** When the interceptor throws, the orchestrator calls the response listener although no request started. */
     @Test
     void ignoresResponseEventWithoutStartedRequest() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));

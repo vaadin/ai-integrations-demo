@@ -24,10 +24,7 @@ import com.vaadin.demo.nordicsupply.examples.PaintedExamples;
 
 class AttachmentViewerTest {
 
-    /**
-     * The UI serves the page images. The field keeps a strong reference to it, because {@code UI.setCurrent} holds
-     * it only weakly.
-     */
+    /** The field keeps a strong reference to the UI, because {@code UI.setCurrent} holds it only weakly. */
     private final UI ui = new UI();
 
     @BeforeEach
@@ -167,7 +164,6 @@ class AttachmentViewerTest {
         return new AttachmentViewer(PaintedExamples.named(name).attachment());
     }
 
-    /** Counts the pages that a viewer shows. A text has none. */
     private static long pagesOf(AttachmentViewer viewer) {
         return viewer.getChildren()
                 .filter(child -> child instanceof Div page && page.hasClassName("attachment-page"))

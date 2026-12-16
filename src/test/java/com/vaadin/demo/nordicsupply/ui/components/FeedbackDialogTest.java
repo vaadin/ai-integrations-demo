@@ -398,12 +398,10 @@ class FeedbackDialogTest {
         verify(slackFeedback).send(any(), any(), eq(page), any());
     }
 
-    /** Creates a dialog that runs each send immediately, on the test thread. */
     private FeedbackDialog newDialog() {
         return new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser, Runnable::run);
     }
 
-    /** Creates and opens a dialog that holds each send until {@link #runHeldSends()}. */
     private FeedbackDialog dialogThatHoldsItsSends() {
         var holding = new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser, heldSends::add);
         holding.open();
@@ -462,7 +460,6 @@ class FeedbackDialogTest {
                 .orElseThrow();
     }
 
-    /** Runs what Flow runs just before the response, such as adding a notification. */
     private void runBeforeResponse() {
         // an open dialog attaches its issue link in this step, and the link reads the safe URL schemes from the
         // configuration
@@ -471,7 +468,6 @@ class FeedbackDialogTest {
         ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
     }
 
-    /** Returns the notification. Flow adds it to the UI, because the dialog is closed after a successful send. */
     private Notification notification() {
         return ui.getChildren()
                 .filter(Notification.class::isInstance)
@@ -480,7 +476,6 @@ class FeedbackDialogTest {
                 .orElseThrow();
     }
 
-    /** Returns the dialog's components of the given type, including the components in the footer. */
     private <T extends Component> Stream<T> components(Class<T> type) {
         return Stream.concat(
                         dialog.getElement().getChildren(),

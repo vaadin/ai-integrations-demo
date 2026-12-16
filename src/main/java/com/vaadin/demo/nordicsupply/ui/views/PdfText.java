@@ -17,23 +17,13 @@ import org.apache.pdfbox.text.TextPosition;
 
 /**
  * The text of a PDF's pages with the position of each character. {@link AttachmentViewer} uses it to outline a
- * snippet exactly where the text is on the page.
- * <p>
- * Vaadin's form filler reports the source of a value as a text snippet and a rectangle. The model only estimates the
- * rectangle. On a page with small text, the estimate is often one line off. The snippet is the
- * text that the model read, so this class searches for the snippet and returns the position of the text. The estimate
- * only selects an occurrence when the text occurs several times. All rectangles are in fractions of the page size,
- * like the rectangles from the model.
+ * snippet exactly where the text is on the page, because the model only estimates the rectangle of a snippet.
  */
 final class PdfText implements Serializable {
 
-    /** The padding around the characters in points, so that an outline does not touch the text. */
     private static final float PADDING = 1.5f;
 
-    /**
-     * The text of one page and the box of each character. Whitespace is collapsed to single spaces. The box of a
-     * space is {@code null}.
-     */
+    /** Whitespace is collapsed to single spaces. The box of a space is {@code null}. */
     private record Page(String text, List<Rect> boxes) implements Serializable {}
 
     private final List<Page> pages;
@@ -42,7 +32,6 @@ final class PdfText implements Serializable {
         this.pages = pages;
     }
 
-    /** Reads the text of the first {@code maxPages} pages of the document. */
     static PdfText of(PDDocument document, int maxPages) throws IOException {
         var stripper = new Stripper();
         stripper.setSortByPosition(true);
@@ -53,15 +42,6 @@ final class PdfText implements Serializable {
                 .toList());
     }
 
-    /**
-     * Finds the position of a snippet on a page. When the snippet occurs several times, the method returns the
-     * occurrence nearest to the estimate.
-     *
-     * @param page the page number, starting at 1
-     * @param estimate the rectangle that the model reported
-     * @return one box per line of the snippet, from top to bottom, in fractions of the page size. Empty when the page
-     *     does not contain the snippet.
-     */
     Optional<List<Rect>> find(String snippet, int page, Rect estimate) {
         var pattern = ValueSources.pattern(snippet);
         if (pattern.isEmpty() || page < 1 || page > pages.size()) {
@@ -85,10 +65,6 @@ final class PdfText implements Serializable {
         return Optional.ofNullable(nearest);
     }
 
-    /**
-     * Joins the boxes of consecutive characters into one box per line. A character belongs to the current line when
-     * its top differs from the top of the line by less than half its height.
-     */
     private static List<Rect> lines(List<Rect> characters) {
         var lines = new ArrayList<Rect>();
         for (var box : characters) {
@@ -119,7 +95,6 @@ final class PdfText implements Serializable {
         return dx * dx + dy * dy;
     }
 
-    /** Collects the characters of each page and their boxes while PDFBox extracts the text. Collapses whitespace. */
     private static final class Stripper extends PDFTextStripper {
 
         private static final class Collected {
@@ -170,11 +145,6 @@ final class PdfText implements Serializable {
             }
         }
 
-        /**
-         * Returns the box of a glyph in fractions of the page size, with the origin at the top left. The box is
-         * computed from the baseline and the font size, and clipped to the page. Returns {@code null} for a glyph
-         * outside the page.
-         */
         private static Rect box(TextPosition position) {
             var width = position.getPageWidth();
             var height = position.getPageHeight();

@@ -75,13 +75,9 @@ class ClaimsViewTest {
 
     private static final ExampleDocuments EXAMPLES = PaintedExamples.ALL;
 
-    /** The DOM event that the upload manager's connector fires for a file that the browser rejected. */
     private static final String FILE_REJECT = "file-reject";
 
-    /**
-     * The field keeps a strong reference to the UI. {@code UI.setCurrent} holds it only weakly, so a garbage
-     * collection could clear it during a test.
-     */
+    /** The field keeps a strong reference to the UI, because {@code UI.setCurrent} holds it only weakly. */
     private final UI ui = new UI();
 
     @BeforeEach
@@ -131,10 +127,6 @@ class ClaimsViewTest {
                         assertThat(ClaimsView.mimeTypeOf("file" + extension)).isNotBlank());
     }
 
-    /**
-     * The session context must have the demo's fixed date and not the server's date. The model resolves a relative
-     * date in a message from it.
-     */
     @Test
     void sendsDemoDateAsSessionContext() {
         var withSession = TestUi.withSession();
@@ -154,7 +146,6 @@ class ClaimsViewTest {
                     .extracting(AiAttachment::name)
                     .containsExactly(
                             ((ExampleDocument) DragSource.configure(example).getDragData()).name());
-            // The provider adds the session context to the user message.
             assertThat(request.sessionContext())
                     .contains("Current date and time: 2026-09-07T")
                     .contains("(Monday, Europe/Helsinki)");
@@ -178,7 +169,6 @@ class ClaimsViewTest {
         assertThat(notices(withSession))
                 .containsExactly(
                         "The AI features are switched off right now; the rest of the application works as usual.");
-        // The page also shows the same text in the paused notice.
         assertThat(pausedNoticeOf(view))
                 .satisfies(notice -> assertThat(notice.isVisible()).isTrue())
                 .extracting(AiPausedNotice::getText)
@@ -197,11 +187,7 @@ class ClaimsViewTest {
                 .orElseThrow();
     }
 
-    /**
-     * The budget counts a request when the model request starts. That is one server round trip after the user chose
-     * the message. When the browser never completes that round trip, no turn stays open, so a second view of the same
-     * user can still send a request. The budget in this test allows one concurrent request per IP address.
-     */
+    /** The budget in this test allows one concurrent request per IP address. */
     @Test
     void doesNotCountRequestWhenBrowserNeverResponds() {
         var withSession = TestUi.withSession();
@@ -376,7 +362,6 @@ class ClaimsViewTest {
                 new Visit(log, Budgets.NO_USAGE_LOG));
     }
 
-    /** Returns the texts of the notifications on the UI, oldest first. */
     private static List<String> notices(UI ui) {
         return ui.getChildren()
                 .filter(Notification.class::isInstance)
@@ -384,7 +369,6 @@ class ClaimsViewTest {
                 .toList();
     }
 
-    /** Fires a paste event without files on the upload area, with the given text as clipboard data. */
     private static void paste(ClaimsView view, String text) {
         var zone = ComponentTree.descendants(view)
                 .filter(UploadDropZone.class::isInstance)
@@ -398,10 +382,7 @@ class ClaimsViewTest {
         zone.getNode().getFeature(ElementListenerMap.class).fireEvent(new DomEvent(zone, "paste", data));
     }
 
-    /**
-     * Fires the event that the browser sends for a rejected file. The event target is the upload manager's connector,
-     * which is a virtual child of the view.
-     */
+    /** The event target is the upload manager's connector, which is a virtual child of the view. */
     private static void browserRejects(ClaimsView view, String fileName, String reason) {
         Iterable<StateNode> virtualChildren =
                 view.getElement().getNode().getFeature(VirtualChildrenList.class)::iterator;
@@ -419,7 +400,6 @@ class ClaimsViewTest {
         connector.getNode().getFeature(ElementListenerMap.class).fireEvent(new DomEvent(connector, FILE_REJECT, data));
     }
 
-    /** Returns the button of each example tile. A click sends the example to the AI. It is also the drag source. */
     private static List<Component> examplesOf(ClaimsView view) {
         return ComponentTree.descendants(view).filter(ClaimsViewTest::isExample).toList();
     }
@@ -437,15 +417,10 @@ class ClaimsViewTest {
                 .orElseThrow();
     }
 
-    /** Completes every pending JavaScript call, as a browser does, and runs the tasks that the callbacks schedule. */
     private static void browserAnswers(UI ui) {
         browserAnswers(ui, call -> true);
     }
 
-    /**
-     * Completes only the JavaScript calls of the given view. The calls of other views stay pending, as when their
-     * browser never responds.
-     */
     private static void browserAnswersOnly(UI ui, ClaimsView view) {
         browserAnswers(ui, call -> call.getOwner() == view.getElement().getNode());
     }

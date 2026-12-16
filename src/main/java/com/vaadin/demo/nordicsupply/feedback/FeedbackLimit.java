@@ -13,11 +13,7 @@ import org.springframework.stereotype.Component;
 
 import com.vaadin.demo.nordicsupply.ai.budget.Caller;
 
-/**
- * Limits the rate of feedback messages. It allows {@link #MESSAGES_PER_ADDRESS} messages per client IP address in one
- * hour. The hour starts with the first message from the address. IPv6 addresses with the same /64 prefix count as one
- * address.
- */
+/** Limits the rate of feedback messages per client IP address. */
 @Component
 public class FeedbackLimit {
 
@@ -44,10 +40,6 @@ public class FeedbackLimit {
         this.clock = clock;
     }
 
-    /**
-     * Counts one message for the caller's IP address. Returns false when the address has reached its limit. Call this
-     * method before sending, so that a failed send also counts.
-     */
     public synchronized boolean admit(Caller caller) {
         var now = clock.instant();
         windowsByAddressKey.values().removeIf(window -> window.endedBy(now));

@@ -31,14 +31,9 @@ import com.vaadin.demo.nordicsupply.ai.budget.AiBudget.Turn;
 import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
 import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Instance;
 
-/**
- * Tests the limits of {@link AiBudget}, the deadline for open turns, and what the budget writes to the application log
- * and the usage log.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class AiBudgetTest {
 
-    /** A clock that the test advances manually. */
     private static final class TestClock extends Clock {
         private Instant now = Instant.parse("2026-10-06T10:00:00Z");
 
@@ -68,7 +63,6 @@ class AiBudgetTest {
     private static final Caller LARS = new Caller(UUID.randomUUID(), "203.0.113.7");
     private static final Caller MAIJA = new Caller(UUID.randomUUID(), "198.51.100.2");
 
-    /** The prompt of the requests that {@link #ask} creates. */
     private static final String QUESTION = "Late shipments last month, by week";
 
     private final TestClock clock = new TestClock();
@@ -82,7 +76,6 @@ class AiBudgetTest {
                 clock);
     }
 
-    /** Creates a request with the default prompt. */
     private static Request ask(Caller caller, String feature) {
         return new Request(caller, feature, QUESTION, List.of());
     }
@@ -97,7 +90,6 @@ class AiBudgetTest {
         return (Refusal) admission;
     }
 
-    /** Creates a successful response that reports the given total number of tokens. */
     private static ResponseEvent answered(int tokens) {
         return new ResponseEvent(
                 "Done.", null, new ResponseMetadata("stop", new ResponseMetadata.TokenUsage(tokens - 10, 10, tokens)));
@@ -123,7 +115,6 @@ class AiBudgetTest {
                 .isEqualTo(new Refusal(
                         "address.turns-per-day",
                         "You have reached today's limit of 2 questions; the AI is available to you again tomorrow."));
-        // The limit of one address does not affect another address.
         assertThat(budget.admit(ask(MAIJA, "insights"))).isInstanceOf(Turn.class);
 
         clock.advance(Duration.ofHours(14)); // 10:00 plus 14 hours is past midnight in the clock's time zone
@@ -178,7 +169,7 @@ class AiBudgetTest {
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
                 .isEqualTo(new Refusal("instance.concurrent-turns", AiBudget.BUSY));
-        // paused() does not report this limit, because it only lasts a moment. The page shows no notice.
+        // paused() does not report this limit, because it only lasts a moment.
         assertThat(budget.paused()).isEmpty();
 
         running.close(answered(100));
@@ -191,8 +182,7 @@ class AiBudgetTest {
         var budget = budget(ADDRESS, new Instance(100, 20_000, 6));
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(60));
 
-        // The total of 60 is still under the limit of 100. The next request is allowed and takes the total over the
-        // limit.
+        // The total of 60 is still under the limit of 100, so the next request is allowed.
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(60));
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
@@ -205,10 +195,6 @@ class AiBudgetTest {
         assertThat(budget.admit(ask(LARS, "claims"))).isInstanceOf(Turn.class);
     }
 
-    /**
-     * A failed request can have used tokens, for example in a round of tool calls before the model call that failed. So
-     * the budget counts the estimate for it. An abandoned turn counts nothing.
-     */
     @Test
     void countsEstimateForTurnWithoutReportedTokens() {
         var budget = budget(ADDRESS, new Instance(100, 60, 6));
@@ -247,9 +233,6 @@ class AiBudgetTest {
         assertThat(budget.admit(ask(LARS, "insights"))).isInstanceOf(Refusal.class);
     }
 
-    /**
-     * A rejected request must not create a map entry. Otherwise many new sessions from one address could fill the map.
-     */
     @Test
     void tracksNoAddressForRejectedRequestsAndPrunesIdleAddresses() {
         var budget = budget(new Address(1, 3), INSTANCE);
@@ -275,10 +258,6 @@ class AiBudgetTest {
         assertThat(budget.tracked()).isEqualTo(1);
     }
 
-    /**
-     * Covers a turn that passes the deadline. The slots become free exactly at the deadline and the estimate is
-     * counted. A late response replaces the estimate with the reported tokens. A second close does nothing.
-     */
     @Test
     void letsGoOfTurnPastDeadlineAndCountsLateResponse(CapturedOutput output) {
         var budget = budget(new Address(120, 1), new Instance(130_000, 20_000, 6));

@@ -15,20 +15,13 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 /**
- * One entry of the activity log. There are two kinds of entries, created by {@link #turn} and {@link #decision}.
- * <p>
- * A turn entry records one AI request: the prompt, a description of the data the model could read, and the model
- * name. When the request ends, {@link #end} adds the model's answer, the finish reason and the token counts.
- * <p>
- * A decision entry records that a user applied an AI result, or that a rule rejected a prompt.
- * <p>
- * Every entry stores the id of the session's {@code Visit}, the id of the selected demo user, the view and the time.
+ * One entry of the activity log. A turn entry records one AI request. A decision entry records that a user applied
+ * an AI result, or that a rule rejected a prompt.
  */
 @Entity
 @Table(name = "activity_log")
 public class ActivityEntry {
 
-    /** {@code APPLIED} when a user applied an AI result. {@code REJECTED} when a rule rejected a prompt. */
     public enum Decision {
         APPLIED,
         REJECTED
@@ -87,7 +80,6 @@ public class ActivityEntry {
         this.view = view;
     }
 
-    /** Creates the entry for an AI request that starts. */
     public static ActivityEntry turn(
             LocalDateTime at,
             UUID visit,
@@ -103,7 +95,6 @@ public class ActivityEntry {
         return entry;
     }
 
-    /** Creates a decision entry. {@code rule} is the reason for a rejection, and {@code null} otherwise. */
     public static ActivityEntry decision(
             LocalDateTime at,
             UUID visit,
@@ -121,11 +112,6 @@ public class ActivityEntry {
         return entry;
     }
 
-    /**
-     * Records the end of the AI request. {@code answer} is the model's answer, or a description of the failure. It is
-     * stored only when the entry has no proposal. The finish reason and the token counts are {@code null} when the
-     * provider did not report them.
-     */
     public void end(String answer, String finishReason, Integer inputTokens, Integer outputTokens) {
         if (proposal == null) {
             proposal = answer;
@@ -135,7 +121,6 @@ public class ActivityEntry {
         this.outputTokens = outputTokens;
     }
 
-    /** Stores what the model proposed in the AI request. The proposal replaces the model's answer. */
     public void propose(String proposal) {
         this.proposal = proposal;
     }

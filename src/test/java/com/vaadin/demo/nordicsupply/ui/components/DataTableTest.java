@@ -40,10 +40,7 @@ class DataTableTest {
     private final List<String> terms = new ArrayList<>();
     private final List<Pageable> pages = new ArrayList<>();
 
-    /**
-     * The table reads its locale from the current UI. The test holds the UI in a field, because Flow keeps the
-     * current UI only as a weak reference, and a garbage collection could clear it during a test.
-     */
+    /** The test holds the UI in a field, because Flow keeps the current UI only as a weak reference. */
     private final UI ui = new UI();
 
     @BeforeEach
@@ -57,7 +54,6 @@ class DataTableTest {
         UI.setCurrent(null);
     }
 
-    /** Replaces a repository query. Records its arguments and filters the 120 rows by the search term. */
     private Page<Row> fetch(String term, Pageable page) {
         terms.add(term);
         pages.add(page);
@@ -181,7 +177,6 @@ class DataTableTest {
         assertThat(rendered(table, new Row("Row 1"))).containsExactly("2026-09-07 14:03:12");
     }
 
-    /** The position of the long-text column among the other columns does not matter. */
     @Test
     void longTextColumnTakesRemainingWidth() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
@@ -208,7 +203,6 @@ class DataTableTest {
                 .containsExactly(1, 1);
     }
 
-    /** The Activity Log view sets its own text, because its table can be empty before any search. */
     @Test
     void showsCustomEmptyTextUnlessSearchHasNoResults() {
         var table = table();
@@ -221,7 +215,6 @@ class DataTableTest {
         assertThat(grid(table).getEmptyStateText()).isEqualTo("Nothing yet");
     }
 
-    /** Returns the text that the grid's renderers produce for a row, one entry for each column. */
     private static List<String> rendered(DataTable<Row> table, Row row) {
         return grid(table).getColumns().stream()
                 .map(column -> {

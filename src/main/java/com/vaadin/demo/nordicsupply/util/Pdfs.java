@@ -20,8 +20,7 @@ import org.apache.pdfbox.util.Matrix;
 
 /**
  * Creates and shortens PDFs. {@link #fromPages} creates a PDF that has the structure of a scan with OCR: every page
- * is an image with an invisible text layer over it. A person sees the image. A program that extracts the text of the
- * PDF finds each word at the position where the image shows it. The demo creates its example documents this way.
+ * is an image with an invisible text layer over it. The demo creates its example documents this way.
  */
 public final class Pdfs {
 
@@ -30,42 +29,21 @@ public final class Pdfs {
     /**
      * A piece of text on a page image. All positions and lengths are in pixels of the image.
      *
-     * @param x the horizontal position where the text starts
      * @param y the vertical position of the text baseline, measured from the top of the image
-     * @param size the font size
-     * @param width the width of the text on the image
      * @param angle the clockwise rotation of the text around its start position, in degrees
      */
     public record Run(String text, double x, double y, double size, double width, double angle) {}
 
-    /** A page image and the text that the image shows. */
     public record Page(BufferedImage image, List<Run> text) {}
 
-    /** PDF points per inch. An image of {@code n} pixels at {@code dpi} is {@code n * 72 / dpi} points long. */
     private static final float POINTS_PER_INCH = 72f;
 
-    /**
-     * The JPEG quality of the page images in the PDF. The value is typical for a scan and keeps the PDF small enough
-     * to send to a model.
-     */
     private static final float PAGE_JPEG_QUALITY = 0.86f;
 
-    /** The seed for the document ID in the PDF trailer. A fixed seed makes the bytes of the PDF reproducible. */
     private static final long DOCUMENT_ID = 20260907L;
 
     private Pdfs() {}
 
-    /**
-     * Creates a PDF with one page per image. Each page has the size of its image at the given resolution and contains
-     * the text of the page as an invisible text layer.
-     * <p>
-     * The text layer uses Helvetica. Each run is scaled horizontally to the width that it has on the image and is
-     * rotated by the same angle, so that the invisible text covers the visible text. A character that Helvetica
-     * cannot encode is replaced by a question mark.
-     *
-     * @param dpi the resolution of the page images, in pixels per inch
-     * @throws UncheckedIOException when PDFBox cannot write the document
-     */
     public static byte[] fromPages(List<Page> pages, float dpi) {
         try (var document = new PDDocument()) {
             // PDFBox otherwise derives the document ID from the current time. With a fixed seed, the same pages
@@ -97,12 +75,6 @@ public final class Pdfs {
         }
     }
 
-    /**
-     * Returns a new PDF with only the first {@code count} pages. Returns the given byte array itself when the PDF has
-     * {@code count} pages or fewer.
-     *
-     * @throws UncheckedIOException when PDFBox cannot read the document
-     */
     public static byte[] firstPages(byte[] pdf, int count) {
         try (var document = Loader.loadPDF(pdf)) {
             if (document.getNumberOfPages() <= count) {
@@ -119,7 +91,6 @@ public final class Pdfs {
         }
     }
 
-    /** Writes one run of the invisible text layer with the position, rotation and width that it has on the image. */
     private static void write(PDPageContentStream stream, PDFont font, Run run, float scale, float pageHeight)
             throws IOException {
         var text = writable(font, run.text());
@@ -137,7 +108,6 @@ public final class Pdfs {
         stream.showText(text);
     }
 
-    /** Returns the text with every character that the font cannot encode replaced by a question mark. */
     private static String writable(PDFont font, String text) {
         var out = new StringBuilder();
         text.codePoints().forEach(point -> {

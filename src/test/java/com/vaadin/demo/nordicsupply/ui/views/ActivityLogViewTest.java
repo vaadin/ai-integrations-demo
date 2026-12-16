@@ -42,16 +42,11 @@ import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
-/**
- * Tests the Activity Log view: which rows it requests for a head-office user and for an account manager, how it
- * renders a row, and what the details of a row contain.
- */
 class ActivityLogViewTest {
 
     private static final SignedInUser HEAD_OFFICE = new SignedInUser(1, "Test User", Scopes.ALL);
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
 
-    /** The time of a row as the log stores it: the time of the demo clock in Helsinki. */
     private static final LocalDateTime AT = LocalDateTime.of(2026, 9, 7, 16, 3, 19);
 
     private final ActivityEntryRepository entries = mock(ActivityEntryRepository.class);
@@ -254,7 +249,6 @@ class ActivityLogViewTest {
         return new ActivityLogView(entries, currentUser, visit);
     }
 
-    /** Fetches the first page of the grid, like the browser does when the view opens. */
     private static void show(ActivityLogView view) {
         grid(view)
                 .getDataProvider()
@@ -270,10 +264,6 @@ class ActivityLogViewTest {
                 .orElseThrow();
     }
 
-    /**
-     * Returns the values that the details renderer sends to the browser for a row, by the property names of the
-     * template. Empty values are left out.
-     */
     private static Map<String, String> details(ActivityLogView view, Row row) {
         var json = new ObjectMapper().createObjectNode();
         view.details()
@@ -292,7 +282,6 @@ class ActivityLogViewTest {
         return details;
     }
 
-    /** Returns the cell values that the column renderers produce for a row, in column order. */
     private static List<String> rendered(ActivityLogView view, Row row) {
         return grid(view).getColumns().stream()
                 .map(column -> {

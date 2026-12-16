@@ -16,10 +16,6 @@ import org.junit.jupiter.api.Test;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.util.Images;
 
-/**
- * Checks the painted example documents: their order, their formats, the text layer of the PDFs, their size, and the
- * filter by country.
- */
 class ExampleDocumentsTest {
 
     private static final ExampleDocuments documents = PaintedExamples.ALL;
@@ -45,7 +41,6 @@ class ExampleDocumentsTest {
         assertThat(documents.all()).filteredOn(ExampleDocument::isPdf).hasSize(3);
     }
 
-    /** The invisible text layer of a PDF must contain the printed text, the handwriting and the stamps. */
     @Test
     void pdfsContainTextLayer() throws IOException {
         assertThat(text("Damaged pallet.pdf"))
@@ -54,7 +49,6 @@ class ExampleDocumentsTest {
         assertThat(text("Pricing dispute.pdf")).contains("Difference 15.98 x 48 = 767.04 EUR - please credit.");
     }
 
-    /** Text positioned outside the page would be in the text layer of the PDF but not visible on the page image. */
     @Test
     void pdfTextIsInsidePageBounds() throws IOException {
         for (var name : List.of("Damaged pallet.pdf", "Late delivery.pdf", "Pricing dispute.pdf")) {
@@ -109,7 +103,6 @@ class ExampleDocumentsTest {
         assertThat(documents.forCountries(List.of())).isEmpty();
     }
 
-    /** The random effects of the handwriting and the signatures use fixed seeds, so the bytes must be identical. */
     @Test
     void paintsIdenticalDocumentsEveryTime() {
         var again = new ExampleDocuments();

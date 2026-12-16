@@ -15,12 +15,10 @@ import com.vaadin.flow.component.popover.PopoverPosition;
 import com.vaadin.flow.component.popover.PopoverVariant;
 
 /**
- * The popover that shows the readme of a view. Its target is the Help button in the navigation drawer. It shows the
- * readme as Markdown, further sections as accordion panels, and the documentation links of the view in a "Read More"
- * panel. This panel is hidden when the view has no links.
+ * The popover that shows the readme of a view. Its target is the Help button in the navigation drawer.
  * <p>
  * The links are {@link Anchor} components and not Markdown links, because {@code vaadin-markdown} removes the
- * {@code target} attribute of a link. Each link opens in a new tab, so the demo stays open.
+ * {@code target} attribute of a link.
  */
 public class ReadmePopover extends Popover {
 
@@ -36,10 +34,6 @@ public class ReadmePopover extends Popover {
         addClassNames("help");
     }
 
-    /**
-     * Replaces the content of the popover with the readme, the sections and the documentation links of a view. The
-     * title of the view becomes part of the accessible label.
-     */
     public void setReadme(
             String title, String readme, List<HasReadme.ReadmeSection> readmeSections, List<HasReadme.Link> links) {
         setAriaLabel(title + " help");
@@ -68,7 +62,6 @@ public class ReadmePopover extends Popover {
         }
     }
 
-    /** Sets the content as {@link #setReadme} does and opens the popover. */
     public void show(String title, String readme, List<HasReadme.ReadmeSection> sections, List<HasReadme.Link> links) {
         setReadme(title, readme, sections, links);
         open();

@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 
-/** Runs the product queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class ProductRepositoryTest {
 
@@ -27,10 +26,7 @@ class ProductRepositoryTest {
         });
     }
 
-    /**
-     * The price of this product changes on 1 October 2026. The list must show the price that is valid on the dataset's
-     * date, 7 September 2026, also when the real date is later.
-     */
+    /** The price of this product changes on 1 October 2026. */
     @Test
     void listPriceIsPriceOnDatasetDate() {
         var rows = products.search(SearchTerms.like("AUR-ACC-0023"), ALL).getContent();

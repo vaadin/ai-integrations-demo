@@ -20,22 +20,16 @@ import com.vaadin.flow.component.ai.common.ValueSource;
  */
 final class ValueSources {
 
-    /** The prefix that marks an extract as the model's reasoning. */
     static final String REASONING = "Reasoning:";
 
     private ValueSources() {}
 
-    /** Returns the extracts that are quoted from the message, in the order the model reported them. */
     static List<SourceExtract> snippets(ValueSource source) {
         return source.extracts().stream()
                 .filter(extract -> !isReasoning(extract))
                 .toList();
     }
 
-    /**
-     * Returns the model's reasoning without the {@link #REASONING} prefix, or empty when the model gave none. Several
-     * reasoning extracts are joined with a space.
-     */
     static Optional<String> reasoning(ValueSource source) {
         var reasoning = source.extracts().stream()
                 .filter(ValueSources::isReasoning)
@@ -47,12 +41,8 @@ final class ValueSources {
     }
 
     /**
-     * Creates a pattern that finds a snippet in the message text. The pattern matches the words of the snippet in
-     * order, ignores case, and accepts any whitespace between the words. This is necessary because a model that
-     * quotes a message keeps the words but not always the line breaks. The pattern runs on the unchanged message
-     * text, so the offsets of a match are offsets in the message.
-     *
-     * @return the pattern, or empty for a blank snippet
+     * Creates a pattern that matches the words of the snippet in order, ignores case, and accepts any whitespace
+     * between the words. A model that quotes a message keeps the words but not always the line breaks.
      */
     static Optional<Pattern> pattern(String snippet) {
         if (snippet == null || snippet.isBlank()) {

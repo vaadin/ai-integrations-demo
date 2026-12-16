@@ -8,20 +8,13 @@ import java.util.regex.Pattern;
 import com.vaadin.flow.server.VaadinRequest;
 
 /**
- * Identifies who sends an AI request: the session id and the client IP address. The logs contain only the session id.
- * The budget counts requests by the IP address, and no log contains it. The demo has no login and anyone can switch the
- * selected demo user, so the demo user does not identify a person.
+ * Identifies who sends an AI request. The budget counts requests by the client IP address, and no log contains it.
  * <p>
  * Create a caller on the Vaadin request thread. The AI request itself runs on another thread, where no
  * {@link VaadinRequest} is available.
- *
- * @param visit the random id of the {@code Visit}, which stands for one browser session. It is not the id of the HTTP
- *     session.
- * @param address the client IP address, or {@code null} when there is no current request
  */
 public record Caller(UUID visit, String address) {
 
-    /** The key for callers without an IP address. All of them share the same counters. */
     static final String UNKNOWN = "-";
 
     /**
@@ -39,24 +32,14 @@ public record Caller(UUID visit, String address) {
     private static final int PREFIX_BYTES = 8;
 
     /**
-     * Creates the caller for the current Vaadin request. Behind a reverse proxy the address is the client address from
-     * {@code X-Forwarded-For}, because {@code application.properties} sets
-     * {@code server.forward-headers-strategy=native}.
-     *
-     * @param visit the session id, from {@code Visit}
+     * Behind a reverse proxy the address is the client address from {@code X-Forwarded-For}, because
+     * {@code application.properties} sets {@code server.forward-headers-strategy=native}.
      */
     public static Caller current(UUID visit) {
         var request = VaadinRequest.getCurrent();
         return new Caller(visit, request == null ? null : request.getRemoteAddr());
     }
 
-    /**
-     * Returns the key under which the budget counts this caller. An IPv4 address is its own key. An IPv6 address is
-     * reduced to its /64 prefix, for example {@code 2001:db8:1:2::/64}. An IPv4-mapped IPv6 address and a value that is
-     * not a valid IP address are returned unchanged.
-     *
-     * @return the key, or {@link #UNKNOWN} when the address is {@code null}
-     */
     public String addressKey() {
         if (address == null) {
             return UNKNOWN;
@@ -64,13 +47,12 @@ public record Caller(UUID visit, String address) {
         if (address.indexOf(':') < 0) {
             return address;
         }
-        // Remove the zone id of a link-local address, as in fe80::1%eth0. It is not part of the address.
+        // Remove the zone id of a link-local address, as in fe80::1%eth0.
         var zoneless = address.substring(0, address.indexOf('%') < 0 ? address.length() : address.indexOf('%'));
         if (!IP_LITERAL.matcher(zoneless).matches()) {
             return address;
         }
         try {
-            // The pattern check above makes sure that getByName only parses the literal and does no DNS lookup.
             var bytes = InetAddress.getByName(zoneless).getAddress();
             if (bytes.length == IPV6_BYTES) {
                 return prefix(bytes);

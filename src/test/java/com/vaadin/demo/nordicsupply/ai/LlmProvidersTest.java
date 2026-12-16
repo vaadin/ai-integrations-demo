@@ -33,10 +33,6 @@ import org.springframework.ai.tool.annotation.Tool;
 import reactor.core.publisher.Flux;
 import tools.jackson.databind.JsonNode;
 
-/**
- * Tests the providers with a stubbed {@link ChatModel} that answers "Done." to every prompt. The tests check which
- * messages the model receives.
- */
 class LlmProvidersTest {
 
     private final ChatModel model = mock(ChatModel.class);
@@ -61,7 +57,6 @@ class LlmProvidersTest {
         ask(provider, question, List.of());
     }
 
-    /** Sends a request with the given tools, like an orchestrator that sends the tools of its controller. */
     private static void ask(LlmProvider provider, String question, List<LlmProvider.ToolSpec> tools) {
         provider.stream(new LlmProvider.LlmRequest() {
                     @Override
@@ -87,7 +82,6 @@ class LlmProvidersTest {
                 .blockLast();
     }
 
-    /** Stubs the model to call {@code findCarrier} in its first response and to answer "Done." after that. */
     private void theModelCallsFindCarrierFirst() {
         var call = new AssistantMessage.ToolCall("call-1", "function", "findCarrier", "{}");
         var calling = new ChatResponse(List.of(new Generation(
@@ -96,7 +90,6 @@ class LlmProvidersTest {
         when(model.stream(any(Prompt.class))).thenReturn(Flux.just(calling), Flux.just(done), Flux.just(done));
     }
 
-    /** A second provider has its own restored history. The model must not get it. */
     @Test
     void sendsRestoredHistoryOfOwnConversationOnly() {
         var widget = providers.forChat(new Carriers());
@@ -129,10 +122,6 @@ class LlmProvidersTest {
         assertThat(texts(prompts.getValue().getInstructions())).containsExactly("Open claims", "Done.", "Only Finland");
     }
 
-    /**
-     * After a failed request, the model gets the restored messages and the messages of the requests that got a
-     * response. It does not get the message of the failed request.
-     */
     @Test
     void removesMessageOfFailedRequestFromHistory() {
         var chat = providers.forChat(new Carriers());
@@ -188,10 +177,6 @@ class LlmProvidersTest {
         assertThat(texts(prompts.getValue().getInstructions())).containsExactly("The missing cartons");
     }
 
-    /**
-     * The claim form's requests call tools of its controller. Within one request, the model must get the user message,
-     * its own tool call and the tool result. The next request must still contain only its own message.
-     */
     @Test
     void sendsToolResultInSingleTurnAndNoHistoryAfterwards() {
         theModelCallsFindCarrierFirst();
@@ -208,10 +193,6 @@ class LlmProvidersTest {
         assertThat(texts(prompts.getValue().getInstructions())).containsExactly("The missing cartons");
     }
 
-    /**
-     * Within one request, the model gets the user message, its own tool call and the tool result. The conversation
-     * history keeps only the user message and the final response.
-     */
     @Test
     void keepsOnlyMessageAndResponseOfToolRequestInHistory() {
         theModelCallsFindCarrierFirst();
@@ -229,7 +210,6 @@ class LlmProvidersTest {
                 .containsExactly("The damaged pallet", "Done.", "Only Finland");
     }
 
-    /** A tool object for {@link LlmProviders#forChat}. The chat client offers its {@code @Tool} method to the model. */
     public static class Carriers {
 
         @Tool(description = "Finds the carrier of a shipment")
@@ -238,7 +218,6 @@ class LlmProvidersTest {
         }
     }
 
-    /** The same tool as a {@code ToolSpec}. A controller sends its tools in this form with each request. */
     private static final LlmProvider.ToolSpec FIND_CARRIER = new LlmProvider.ToolSpec() {
         @Override
         public String getName() {
@@ -261,7 +240,6 @@ class LlmProvidersTest {
         }
     };
 
-    /** An orchestrator passes a restored conversation to {@code setHistory}. The provider must not send it. */
     @Test
     void ignoresRestoredHistoryForSingleTurns() {
         var provider = providers.forSingleTurns();
@@ -274,7 +252,6 @@ class LlmProvidersTest {
         assertThat(texts(prompt.getValue().getInstructions())).containsExactly("The missing cartons");
     }
 
-    /** {@code SpringAiLlmProvider} keeps the last 30 messages. The model gets them and the new message. */
     @Test
     void sendsOnlyLast30MessagesOfLongHistory() {
         var history = IntStream.rangeClosed(1, 40)

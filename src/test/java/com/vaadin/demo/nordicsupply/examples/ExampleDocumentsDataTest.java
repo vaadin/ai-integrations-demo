@@ -14,21 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Checks that the example documents match the bundled dataset. The documents are written by hand and the dataset is
- * generated. The assistant can find a customer, an order or a shipment only when the names, numbers, dates and
- * prices in a document are the same as in the dataset.
- */
 @SpringBootTest
 class ExampleDocumentsDataTest {
 
-    /** An order line as a document states it. {@code unitPrice} is null when the document gives no price. */
     private record Line(String sku, int quantity, String unitPrice) {}
 
-    /** A shipment as a document states it. A field is null when the document does not state it. */
     private record Shipment(String number, String carrier, String tracking, LocalDate delivered) {}
 
-    /** The facts from one document that the tests compare with the dataset. */
     private record Facts(
             String document,
             String customer,

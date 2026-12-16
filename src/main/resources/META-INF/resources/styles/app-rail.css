@@ -10,7 +10,6 @@ vaadin-scroller.rail-nav[slot=drawer] {
   padding-inline-start: max(0px, var(--app-rail-inset) - var(--safe-area-inset-inline-start));
 }
 
-/* The Activity Log entry at the bottom of the rail, above Help. It has the same inset as the view entries. */
 vaadin-side-nav.rail-foot {
   margin: var(--vaadin-gap-s) var(--app-rail-inset) 0;
 }
@@ -51,7 +50,7 @@ vaadin-button.rail-button {
   white-space: nowrap;
   margin: var(--vaadin-gap-s) var(--vaadin-padding-xl) 0;
   padding: var(--vaadin-side-nav-item-padding);
-  transition: color 80ms; /* The same transition as vaadin-side-nav-item. */
+  transition: color 80ms;
 
   &::part(label) {
     flex: 1;
@@ -91,7 +90,6 @@ vaadin-button.rail-button {
   }
 }
 
-/* The Give Feedback button above the Activity Log. It looks like a card with a title and a hint. */
 vaadin-button.feedback-button {
   margin: var(--vaadin-gap-s) var(--app-rail-inset) 0;
   padding: var(--vaadin-padding-m);
@@ -120,7 +118,6 @@ vaadin-button.feedback-button {
   }
 }
 
-/* One demo user in the user switcher: the initials, then the name above the region. */
 .user-item {
   display: flex;
   align-items: center;
@@ -265,7 +262,6 @@ vaadin-popover.help {
 
 }
 
-/* The dialog that the Give Feedback button opens. */
 vaadin-dialog.feedback {
   &::part(content) {
     display: flex;
@@ -277,13 +273,11 @@ vaadin-dialog.feedback {
     margin: 0;
   }
 
-  /* The dialog has a fixed height. The text area fills the remaining height and scrolls inside. */
   vaadin-text-area {
     flex: 1 1 0;
     min-height: 0;
   }
 
-  /* An extra gap, so that the notice does not look like the helper text of the email field. */
   .notice {
     margin-top: var(--vaadin-gap-m);
     color: var(--vaadin-text-color-secondary);
@@ -307,7 +301,6 @@ vaadin-dialog.feedback {
   }
 }
 
-/* The "start here" marker on the Dashboard entry of the rail. */
 .poi-indicator {
   display: inline-flex;
   border-radius: 50%;

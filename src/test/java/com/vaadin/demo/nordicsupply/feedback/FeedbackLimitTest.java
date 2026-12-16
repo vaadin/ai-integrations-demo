@@ -72,7 +72,6 @@ class FeedbackLimitTest {
                 .isTrue();
     }
 
-    /** A clock that the test advances manually. */
     private static final class TestClock extends Clock {
         private Instant now = Instant.parse("2026-11-17T10:00:00Z");
 

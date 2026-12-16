@@ -13,7 +13,6 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 
-/** Tests {@link Pdfs#firstPages}. */
 class PdfsTest {
 
     private static byte[] blankPages(int count) throws IOException {

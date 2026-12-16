@@ -1,5 +1,3 @@
-/* The page has no fixed height. It grows with the message and the form, and the content area of the app layout
-   scrolls, as on the home page. */
 .claims.page {
   @media (prefers-reduced-motion: no-preference) {
     &.first-visit {
@@ -17,15 +15,12 @@
   }
 }
 
-/* Two columns: the customer's message on the left and the claim form on the right. When the window is too narrow
-   for two columns, the form moves below the message. */
 .page > .claim-columns {
   align-self: stretch;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: var(--vaadin-gap-xl) 2.625rem;
   align-items: start;
-  /* The top margin keeps the columns clear of the large decorative text of the hero title. */
   margin-top: var(--vaadin-gap-xl);
 }
 
@@ -41,7 +36,6 @@
   gap: inherit;
 }
 
-/* The title of a column. Its underline has the accent colour and fades out towards the end. */
 .column-title {
   position: relative;
   margin: 0;
@@ -60,7 +54,6 @@
   background: linear-gradient(to right, var(--aura-accent-color) 50%, transparent);
 }
 
-/* The drop area for a message. The user can drop a file, choose a file, or paste text. */
 .message-drop {
   display: flex;
   flex-direction: column;
@@ -101,7 +94,6 @@ vaadin-upload-button.choose {
   padding: 0;
 }
 
-/* The AI sparkle icon: a star in the accent colour, in a tinted circle. */
 .sparkle {
   display: inline-flex;
   flex: none;
@@ -115,7 +107,6 @@ vaadin-upload-button.choose {
   --vaadin-icon-size: 0.75rem;
 }
 
-/* The tip above the example files, and the files. */
 .demo-tip {
   border: 1px solid var(--vaadin-border-color);
   border-radius: var(--vaadin-radius-l);
@@ -156,8 +147,6 @@ vaadin-upload-button.choose {
   --aura-surface-opacity: 0.3;
 }
 
-/* One example file. Its button fills in the form from the file, and the user can also drag it to the drop area.
-   The download link below it appears on hover. */
 .example-file {
   position: relative;
   width: 9rem;
@@ -247,7 +236,6 @@ vaadin-upload-button.choose {
   }
 }
 
-/* The claim form. As in the design, the labels are semibold and the rows have a large gap. */
 .claim-form {
   display: grid;
   gap: 2.5rem;
@@ -259,14 +247,11 @@ vaadin-upload-button.choose {
     --vaadin-form-layout-column-spacing: var(--vaadin-gap-l);
   }
 
-  /* The only action button of the form. It is taller than Aura's large button. */
   .create {
     --vaadin-button-height: 2.75rem;
   }
 }
 
-/* The panel with the message that the AI reads. It replaces the drop area and the examples. It shows the name of the
-   message, the status of the AI, a close button and the message. The message scrolls independently of the form. */
 .message-panel {
   display: grid;
   gap: var(--vaadin-gap-m);
@@ -292,7 +277,6 @@ vaadin-upload-button.choose {
   }
 }
 
-/* The pages of the message, one below the other. They scroll inside the column. */
 .attachment {
   display: flex;
   flex-direction: column;
@@ -302,8 +286,7 @@ vaadin-upload-button.choose {
   border-radius: var(--vaadin-radius-l);
 }
 
-/* One page as the AI saw it. Each place where the AI read a value has an outline, positioned in percent of the page.
-   "flex: none" keeps the full height of the image. If the page shrank to fit the column, every outline would move up
+/* "flex: none" keeps the full height of the image. If the page shrank to fit the column, every outline would move up
    and the bottom of the page would be cut off. */
 .attachment-page {
   flex: none;
@@ -319,7 +302,6 @@ vaadin-upload-button.choose {
   }
 }
 
-/* The colour of an outline shows the confidence of the model, with the same levels as the marker of a field. */
 .attachment .source {
   --_source-color: var(--aura-accent-color);
 
@@ -344,7 +326,6 @@ vaadin-upload-button.choose {
   background: color-mix(in srgb, var(--_source-color) 18%, transparent);
 }
 
-/* A text message has no pages. The parts that the AI read are highlighted in the text. */
 .attachment-text {
   margin: 0;
   padding: var(--vaadin-padding-l);
@@ -361,8 +342,7 @@ vaadin-upload-button.choose {
   }
 }
 
-/* The notice above a form that the AI filled in. It has a tint of the accent colour. The negative margin moves it
-   closer to the fields than the gap of the column. */
+/* The negative margin moves the notice closer to the fields than the gap of the column. */
 .ai-notice {
   display: flex;
   align-items: center;
@@ -376,7 +356,6 @@ vaadin-upload-button.choose {
   line-height: 1.45;
 }
 
-/* The content of the popover of a field's AI badge: the snippets that a value was read from. */
 .source-extracts {
   display: grid;
   gap: var(--vaadin-gap-xs);
@@ -384,7 +363,6 @@ vaadin-upload-button.choose {
   font-size: var(--aura-font-size-s);
   color: var(--vaadin-text-color-secondary);
 
-  /* The AI's reasoning has the normal text colour. The quoted snippets below it have the secondary colour. */
   .source-reasoning {
     margin-block-end: var(--vaadin-gap-xs);
     color: var(--vaadin-text-color);

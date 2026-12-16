@@ -39,7 +39,6 @@ class DemoClockTest {
         assertThat(utc).isEqualTo(DemoClock.CLOCK.withZone(ZoneOffset.UTC)).isNotEqualTo(DemoClock.CLOCK);
     }
 
-    /** The components set the time of a chat message from the system clock. The demo moves it to the dataset's date. */
     @Test
     void movesInstantToDatasetDateAndKeepsTimeOfDay() {
         var zone = DemoClock.CLOCK.getZone();
@@ -51,10 +50,6 @@ class DemoClockTest {
         assertThat(DemoClock.CLOCK.onTheDatasetsDay(dated)).isEqualTo(dated);
     }
 
-    /**
-     * A message that was written at 19:00 in Los Angeles shows 19:00 on the dataset's date there. Without a browser
-     * time zone, or with one that Java does not know, the clock is {@code DemoClock.CLOCK}.
-     */
     @Test
     void usesBrowserTimeZoneForUserClock() {
         var ui = new UI();

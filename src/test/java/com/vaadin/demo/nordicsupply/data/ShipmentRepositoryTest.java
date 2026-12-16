@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** Runs the shipment queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class ShipmentRepositoryTest {
 

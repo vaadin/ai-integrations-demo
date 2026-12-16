@@ -14,13 +14,10 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
  * The chat components of an {@link InsightWidget}: an intro text, a message list and a message input.
  * <p>
  * The panel only creates and configures the components. The widget passes the message list and the message input to
- * its {@code AiOrchestrator} with {@code withMessageList} and {@code withInput}. The orchestrator then sends each
- * submitted message to the model and adds the user's messages and the model's responses to the list. The Dashboard
- * view adds the three components to the chat popover of the selected widget.
+ * its {@code AiOrchestrator} with {@code withMessageList} and {@code withInput}.
  */
 public class ChatPanel extends VerticalLayout {
 
-    /** The description of the widget, shown above the messages. While it is empty, the CSS shows "New widget". */
     private final Span intro = new Span();
 
     private final MessageList messageList = new MessageList() {
@@ -49,7 +46,6 @@ public class ChatPanel extends VerticalLayout {
         expand(messageList);
     }
 
-    /** Sets the intro text above the messages. */
     public void setIntro(String text) {
         intro.setText(text);
     }
@@ -58,12 +54,10 @@ public class ChatPanel extends VerticalLayout {
         return intro;
     }
 
-    /** Returns the list to which the orchestrator adds the user's messages and the model's responses. */
     public MessageList messageList() {
         return messageList;
     }
 
-    /** Returns the input whose submitted messages the orchestrator sends to the model. */
     public MessageInput messageInput() {
         return messageInput;
     }

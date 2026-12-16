@@ -13,11 +13,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 
-/**
- * The Spring Boot entry point and the Vaadin app shell of the AI integrations demo. The demo shows Vaadin's AI
- * components in the back office of Nordic Supply, a fictional outdoor-equipment wholesaler. Each business case has
- * its own view. All views share one theme, one dataset and one model configuration.
- */
+/** The Spring Boot entry point and the Vaadin app shell of the AI integrations demo. */
 @SpringBootApplication
 @ConfigurationPropertiesScan
 @StyleSheet("styles.css")
@@ -27,9 +23,7 @@ public class Application implements AppShellConfigurator {
 
     static {
         // The case-insensitive search converts the search term to lower case in the JVM and the columns in H2.
-        // Both use the JVM's default locale. Some locales have their own case rules, for example Turkish. The
-        // default locale is fixed here so that the search works the same on every machine. The Vaadin session
-        // gets its locale from DisplayLocale.
+        // Both use the JVM's default locale, and some locales have their own case rules, for example Turkish.
         Locale.setDefault(Locale.ROOT);
     }
 

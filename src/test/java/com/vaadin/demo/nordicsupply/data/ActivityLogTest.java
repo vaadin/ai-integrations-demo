@@ -74,10 +74,6 @@ class ActivityLogTest {
                 .isEqualTo("STOP");
     }
 
-    /**
-     * {@code TurnLog} reports a proposal just after the end of the request. The entry must hold the proposal in both
-     * call orders.
-     */
     @Test
     void proposalReplacesAnswer() {
         var answeredFirst = log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
@@ -135,10 +131,6 @@ class ActivityLogTest {
                 .containsExactly("Late shipments");
     }
 
-    /**
-     * An AI request can end after its session. The entry is already deleted then, and the late calls must not create
-     * a new one.
-     */
     @Test
     void ignoresEndOfRequestAfterSessionEnded() {
         var turn = log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
@@ -150,7 +142,6 @@ class ActivityLogTest {
         assertThat(entries.count()).isZero();
     }
 
-    /** Returns all rows of a session, read with the query and the sort order of the Activity log view. */
     private List<ActivityEntryRepository.Row> rows(UUID visit) {
         return entries.search("", visit, null, PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "occurredAt", "id")))
                 .getContent();

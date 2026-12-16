@@ -28,15 +28,10 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/**
- * Tests the Orders, Customers and Products views: the region and the sort order of the repository query, the
- * alignment of the number columns, and the readme.
- */
 class ListViewsTest {
 
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
 
-    /** The mocked session. Lars is the selected demo user, and his region is Finland and Estonia. */
     private final CurrentUser currentUser = mock(CurrentUser.class);
 
     @BeforeEach
@@ -105,7 +100,6 @@ class ListViewsTest {
                                 assertThat(products).contains("all the products", "search for a particular product"));
     }
 
-    /** Fetches the first page of the grid, like the browser does when the view opens. */
     private static void show(Component view) {
         grid(view)
                 .getDataProvider()

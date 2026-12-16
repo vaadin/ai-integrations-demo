@@ -1,9 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/**
- * The views that write to the activity log. The {@code view_name} column stores the name of the constant. Each view
- * has a label and a description of the data that its model can read in addition to the prompt.
- */
+/** The views that write to the activity log. */
 public enum ActivityView {
     DASHBOARD(
             "Dashboard",
@@ -20,15 +17,10 @@ public enum ActivityView {
         this.modelCouldSee = modelCouldSee;
     }
 
-    /** Returns the name of the view as the user interface shows it. */
     public String label() {
         return label;
     }
 
-    /**
-     * Returns a description of the data that the view's model can read in addition to the prompt. The activity log
-     * stores it with every AI request.
-     */
     public String modelCouldSee() {
         return modelCouldSee;
     }

@@ -14,17 +14,11 @@ import reactor.core.publisher.Flux;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * An {@link LlmProvider} that replaces the model in the UI tests. For every request, it calls the given tools in
- * order, like a model that calls tools during a request, and then returns the same reply. The reply is a fixed text
- * or a {@link Flux} that the test controls. The provider also keeps the requests that it received.
- * <p>
- * A tool call first looks for the tool in the request, where a controller's tools are. Otherwise it uses a
- * {@code @Tool} method of an object that was passed to {@link #withTools}, and calls it through Spring AI's
- * {@link ToolCallback}, like a chat client does with its default tools.
+ * An {@link LlmProvider} that replaces the model in the UI tests. For every request, it calls the given tools in order
+ * and then returns the same reply.
  */
 public class ScriptedProvider implements LlmProvider {
 
-    /** A tool call that the provider makes: the tool's name and its arguments as JSON. */
     public record ToolCall(String name, String arguments) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -39,7 +33,6 @@ public class ScriptedProvider implements LlmProvider {
         this(Flux.just(reply), calls);
     }
 
-    /** Creates a provider whose reply the test controls. The {@link Flux} can emit text, wait or fail. */
     public ScriptedProvider(Flux<String> reply, ToolCall... calls) {
         this.reply = reply;
         this.calls = List.of(calls);
@@ -59,11 +52,6 @@ public class ScriptedProvider implements LlmProvider {
         return reply;
     }
 
-    /**
-     * Registers the {@code @Tool} methods of the given objects, like the default tools of a chat client.
-     *
-     * @return this provider
-     */
     public ScriptedProvider withTools(Object... toolObjects) {
         tools = MethodToolCallbackProvider.builder()
                 .toolObjects(toolObjects)
@@ -84,12 +72,10 @@ public class ScriptedProvider implements LlmProvider {
         this.history = List.copyOf(history);
     }
 
-    /** Returns the conversation history that an orchestrator restored. Empty when it restored none. */
     public List<ChatMessage> history() {
         return history;
     }
 
-    /** Returns the requests that the orchestrator sent, oldest first. */
     public List<LlmRequest> requests() {
         return requests;
     }

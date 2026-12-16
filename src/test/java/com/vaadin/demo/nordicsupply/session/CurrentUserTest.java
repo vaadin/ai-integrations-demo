@@ -51,10 +51,6 @@ class CurrentUserTest {
         assertThat(session().get().name()).isEqualTo("Test User");
     }
 
-    /**
-     * The head-office user is the user with the region {@code all}, at any position in the list. The test swaps the
-     * regions of users 1 and 10.
-     */
     @Test
     @Transactional
     void findsHeadOfficeUserByRegion() {
@@ -92,7 +88,6 @@ class CurrentUserTest {
         assertThat(session.filterSignal().peek()).isEqualTo(Scopes.ALL);
     }
 
-    /** Browser tabs read the filter through the signal, so the signal must change too. */
     @Test
     void setFilterUpdatesFilterAndSignal() {
         var session = session();
@@ -125,10 +120,6 @@ class CurrentUserTest {
         assertThat(session.filter()).isEqualTo(Scopes.ALL);
     }
 
-    /**
-     * Without the session scope, the bean would be a singleton. A switch by one user would then change the selected
-     * demo user for everyone.
-     */
     @Test
     void beanIsVaadinSessionScoped() {
         assertThat(beans.getBeanDefinition("currentUser").getScope())

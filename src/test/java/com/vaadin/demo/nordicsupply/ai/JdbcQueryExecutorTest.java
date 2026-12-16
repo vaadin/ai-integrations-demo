@@ -69,11 +69,6 @@ class JdbcQueryExecutorTest {
                 .hasSize(10_000);
     }
 
-    /**
-     * Both kinds of query can use all heap memory before the timeout or the row limit stops them, and H2 then closes
-     * the whole database. The check ignores the case of the keyword. It allows a number with eight digits, and it
-     * allows the keyword and a long number inside a string literal.
-     */
     @Test
     void rejectsRecursiveQueryAndHugeNumber() {
         for (var query : List.of(
@@ -100,8 +95,7 @@ class JdbcQueryExecutorTest {
 
     /**
      * The query would produce a billion rows, which takes much longer than the one-second timeout of this connection.
-     * The error is the row limit and not the timeout. This shows that the database stopped at the row limit and did
-     * not build the whole result.
+     * The row limit error shows that the database stopped at the row limit and did not build the whole result.
      */
     @Test
     void databaseStopsAtRowLimit() {
@@ -114,10 +108,6 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The query returns more than 10000 rows; aggregate or narrow it.");
     }
 
-    /**
-     * The database's clock is the system clock and not the demo's date. The schema text may mention
-     * {@code CURRENT_DATE} and {@code CURRENT_TIMESTAMP} only to forbid them.
-     */
     @Test
     void schemaTextForbidsDatabaseClock() {
         assertThat(executor.getSchema().lines().filter(line -> line.contains("CURRENT_")))
@@ -157,7 +147,6 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The function FILE_READ is not available on this connection.");
     }
 
-    /** H2 lets every account read the whole catalogue. The error text tells the model to use the schema text. */
     @Test
     void rejectsCatalogueQueryInAnyNotation() {
         for (var query : List.of(
@@ -174,7 +163,6 @@ class JdbcQueryExecutorTest {
                 .hasSize(2);
     }
 
-    /** {@code DISK_SPACE_USED} returns information about a table that the account cannot read. */
     @Test
     void rejectsFunctionThatDescribesTable() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT DISK_SPACE_USED('PUBLIC.USERS')"))
@@ -182,7 +170,6 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The function DISK_SPACE_USED is not available on this connection.");
     }
 
-    /** The error text is the same as for a table that the account has no rights for. */
     @Test
     void reportsMissingTableAsUnavailable() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT * FROM gadgets"))
@@ -191,7 +178,6 @@ class JdbcQueryExecutorTest {
                         + " the schema text lists what you can read");
     }
 
-    /** A session variable would stay on the pooled connection for later queries. */
     @Test
     void rejectsSetFunction() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT SET(@country, 'EE') AS v"))
@@ -199,7 +185,6 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The function SET is not available on this connection.");
     }
 
-    /** H2 would run both statements, so the query is rejected before the database gets it. */
     @Test
     void rejectsSecondStatementWithoutRunningAny() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT name FROM widgets; DELETE FROM widgets"))
@@ -235,7 +220,6 @@ class JdbcQueryExecutorTest {
                 .satisfies(e -> assertThat(e.getMessage()).hasSize("Query failed: ".length() + 400 + 1));
     }
 
-    /** The database's message quotes the value that could not be converted. The model must never get row data. */
     @Test
     void hidesRowValueOfFailedConversion() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT CAST(name AS INT) FROM widgets"))
@@ -244,10 +228,6 @@ class JdbcQueryExecutorTest {
                         + " check the casts, the literals and the arithmetic");
     }
 
-    /**
-     * These functions parse, decode or format a value. When they fail, the database's message contains the value, and
-     * the SQL state is not a data exception. The model gets only the SQL state.
-     */
     @Test
     void hidesRowValuesInFunctionErrors() {
         for (var expression : List.of(
@@ -264,7 +244,6 @@ class JdbcQueryExecutorTest {
         }
     }
 
-    /** For typical mistakes in a query, the model gets the database's own message, because it says what to correct. */
     @Test
     void returnsDatabaseMessageForCommonQueryMistakes() {
         var mistakes = new LinkedHashMap<String, String>();
@@ -290,7 +269,6 @@ class JdbcQueryExecutorTest {
                 .hasMessageContaining(said));
     }
 
-    /** The model gets the database's timeout message, so that it can narrow the query. */
     @Test
     void returnsDatabaseMessageForTimeout() {
         var impatient = new JdbcTemplate(db);
@@ -303,10 +281,8 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * H2 reports an unexpected Java exception as a general error with the exception's message. For a text that is
-     * repeated beyond the maximum array size, that message is a number that comes from the length of the text. The
-     * state of a general error is not in the list of states whose message contains only the query, so the model does
-     * not get the message.
+     * H2 reports an unexpected Java exception as a general error with the exception's message, which can come from row
+     * data.
      */
     @Test
     void hidesDatabaseMessageOfGeneralError() throws SQLException {
@@ -319,10 +295,6 @@ class JdbcQueryExecutorTest {
                         + " check the functions and the arguments they are given");
     }
 
-    /**
-     * Covers a database that H2 has closed, for example after an out-of-memory error, and a connection that cannot be
-     * opened. The query is not wrong in these cases, and every retry is a paid model call.
-     */
     @Test
     void tellsModelToStopWhenDatabaseIsUnavailable() throws SQLException {
         var shutDown =
@@ -342,7 +314,6 @@ class JdbcQueryExecutorTest {
                         + " another query, tell the user to try again later");
     }
 
-    /** Creates a data source for an H2 connection that throws {@code failure} for every statement. */
     private static DataSource failingWith(SQLException failure) throws SQLException {
         var metaData = mock(DatabaseMetaData.class);
         when(metaData.getDatabaseProductName()).thenReturn("H2");
@@ -354,10 +325,6 @@ class JdbcQueryExecutorTest {
         return source;
     }
 
-    /**
-     * An exception that is not a {@code DataAccessException} is not converted to a {@code ToolException}. The model
-     * cannot fix such a failure by changing the query.
-     */
     @Test
     void propagatesFailureThatIsNotDatabaseError() {
         var broken = new JdbcQueryExecutor(

@@ -9,7 +9,6 @@ import org.springframework.data.domain.PageRequest;
 
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/** Runs the customer queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class CustomerRepositoryTest {
 

@@ -16,15 +16,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /**
- * A widget of a seeded dashboard. Every session starts with the seeded dashboard of each demo user. A widget has a
- * title, a description, a type, its SQL query, its position on the dashboard and the messages of the chat that
- * created it. {@code stateJson} is the state that {@code InsightWidget.restore} reads: the size of the widget and,
- * for a chart, its queries and its chart configuration. It is {@code null} for a widget with the default size and
- * configuration.
- * <p>
- * The bundled dataset contains the first two widgets of Test User. The set-up script
- * {@code db/setup/20-saved-dashboards.sql} adds the other widgets and all chat messages. The application only reads
- * these rows. A dashboard that a user saves is kept in the user's session.
+ * A widget of a seeded dashboard, with the messages of the chat that created it. Every session starts with the seeded
+ * dashboard of each demo user. The application only reads these rows.
  */
 @Entity
 @Table(name = "saved_widgets")
@@ -96,7 +89,6 @@ public class SavedWidget {
         return position;
     }
 
-    /** Returns the messages of the widget's chat, oldest first. */
     public List<SavedWidgetMessage> getMessages() {
         return Collections.unmodifiableList(messages);
     }

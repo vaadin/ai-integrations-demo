@@ -68,10 +68,7 @@ class ClaimFormTest {
             LocalDateTime.of(2026, 9, 3, 11, 5),
             0);
 
-    /**
-     * The field keeps a strong reference to the UI. {@code UI.setCurrent} holds it only weakly, so a garbage
-     * collection could clear it during a test.
-     */
+    /** The field keeps a strong reference to the UI, because {@code UI.setCurrent} holds it only weakly. */
     private final UI ui = TestUi.withSession();
 
     private ShipmentRepository shipments;

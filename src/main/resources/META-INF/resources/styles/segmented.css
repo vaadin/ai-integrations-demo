@@ -1,6 +1,5 @@
-/* A radio group that looks like one pill with segments. The radio buttons have no circles, and the selected one is
-   highlighted. The surface properties apply only to the pill (the group-field part), which uses the surface colour.
-   The group itself has no background. */
+/* The surface properties apply only to the pill (the group-field part), which uses the surface colour. The group
+   itself has no background. */
 vaadin-radio-group.segmented {
   --aura-surface-level: 4;
   --aura-surface-opacity: 0.7;

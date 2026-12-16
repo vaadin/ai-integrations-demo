@@ -17,7 +17,6 @@ import com.vaadin.demo.nordicsupply.session.ShownReadmes;
 
 class HelpTest {
 
-    /** A view with a readme. */
     private static class ReadmeView extends Div implements HasReadme {
 
         private final String readme;
@@ -32,7 +31,6 @@ class HelpTest {
         }
     }
 
-    /** A view with a readme and a documentation link. */
     private static class DocumentedView extends ReadmeView {
 
         DocumentedView() {
@@ -121,7 +119,6 @@ class HelpTest {
                 .containsExactly("https://vaadin.com/docs/grid");
     }
 
-    /** The popover still gets the readme and the links, so that a click on Help can open it. */
     @Test
     void setsReadmeWithoutOpeningItOnLaterVisit() {
         var help = help(session, new ReadmePopover());

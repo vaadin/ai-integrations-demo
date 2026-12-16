@@ -25,15 +25,6 @@ import com.vaadin.demo.nordicsupply.data.ScopeAssignmentRepository;
 import com.vaadin.demo.nordicsupply.data.ShipmentRepository;
 import com.vaadin.demo.nordicsupply.data.StaffRepository;
 
-/**
- * Checks the JPA mappings against the real schema. The bundled dataset and the set-up scripts create the tables and
- * views. Hibernate does not create or validate the schema ({@code spring.jpa.hibernate.ddl-auto=none}), so a wrong
- * mapping would not fail at startup.
- * <p>
- * The test reads one row of every entity that has data, which selects every mapped column. It also checks that each
- * association loads the row that the foreign key points to. The activity log starts empty, so it is not covered
- * here. {@code ActivityLogTest} and {@code ActivityEntryRepositoryTest} write and read its columns.
- */
 @SpringBootTest
 class EntityMappingTest {
 
@@ -91,7 +82,6 @@ class EntityMappingTest {
                 .hasSize(1));
     }
 
-    /** These entities have no repository, so the test reads them with JPQL. */
     @Test
     void readsOneRowOfEntitiesWithoutRepository() {
         for (var entity : List.of("Category", "Supplier", "ProductCurrentPrice")) {
@@ -153,10 +143,8 @@ class EntityMappingTest {
     }
 
     /**
-     * Checks {@code equals} and {@code hashCode} between a Hibernate proxy and a loaded entity of the same row, for
-     * every entity type. {@code getReference} returns the proxy. Calling {@code equals} on the proxy initialises it,
-     * which needs an open persistence context, so this part runs in a transaction. The entity is loaded outside the
-     * transaction, so that the two are different objects.
+     * Calling {@code equals} on the proxy initialises it, which needs an open persistence context, so this part runs in
+     * a transaction. The entity is loaded outside the transaction, so that the two are different objects.
      */
     @Test
     void proxyEqualsLoadedEntity() {
@@ -185,12 +173,10 @@ class EntityMappingTest {
         }
     }
 
-    /** Returns the lowest id of the rows that match the condition. Reads it with JDBC, not through the mappings. */
     private int firstId(String table, String condition) {
         return jdbc.queryForObject("select min(id) from " + table + " where " + condition, Integer.class);
     }
 
-    /** Returns a foreign-key column of one row. Reads it with JDBC, not through the mappings. */
     private Integer column(String table, String column, int id) {
         return jdbc.queryForObject("select " + column + " from " + table + " where id = " + id, Integer.class);
     }

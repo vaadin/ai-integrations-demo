@@ -27,10 +27,7 @@ import com.vaadin.demo.nordicsupply.ui.MainLayout;
 
 /**
  * The home page. It describes the demo and links to the Dashboard and Claims views, to the documentation, to the
- * source code and to Vaadin Start. The page has no readme of its own, because it is the introduction to the demo.
- * <p>
- * The greeting uses the time of day in the time zone of the user's browser. The date below it comes from
- * {@link DemoClock}, which always returns the date of the bundled dataset.
+ * source code and to Vaadin Start.
  */
 @Route("")
 @PageTitle("Home")
@@ -90,7 +87,6 @@ public class HomeView extends PageView {
         add(about, tryTitle, cards, readMore, docs);
     }
 
-    /** Creates a card that links to a view of the demo. */
     private static RouterLink tryCard(String title, Component badge, String text, Class<? extends Component> view) {
         var card = new Card();
         card.addThemeVariants(CardVariant.ELEVATED);
@@ -103,7 +99,6 @@ public class HomeView extends PageView {
         return link;
     }
 
-    /** Creates a card that links to an external page, which opens in a new tab. */
     private static Anchor card(String title, String text, String href) {
         var card = new Card();
         card.setTitle(title, 3);

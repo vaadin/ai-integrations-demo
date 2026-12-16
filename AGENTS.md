@@ -39,17 +39,43 @@ AI agents tend to write comments that sound clever instead of being clear. Do no
 6. **Explain what the code cannot show.** Good subjects are the reason for a decision, a constraint, a threading
    rule, and behaviour of Vaadin or Spring AI that is not obvious. Do not restate what the code says. Do not describe
    how the code changed ("now", "no longer", "previously").
-7. **Match the length to the importance.** The AI wiring is the point of the demo, so explain it well: the
-   orchestrators, providers, tools, prompts and the budget. Keep other comments to one or two sentences. Plain code
-   needs no comment, for example a getter, a simple entity field or a repository method with a clear name.
+7. **Comment only what needs it.** The default is no comment. See "What gets a comment" below.
 8. **Keep it true.** Every statement must match the code. Check the code before you describe its behaviour. When you
    shorten a comment, keep the facts that a reader cannot get from the code.
+
+### What gets a comment
+
+Most code in this repository needs no comment, because the code already says what it does. Before you write or keep a
+comment, ask: would a competent Java and Vaadin developer be misled or stuck without it? If not, delete it. Deleting
+a comment that is true but not needed is correct.
+
+The code has two kinds of parts:
+
+- **The AI integration.** This is what the demo teaches: how an `AiOrchestrator`, its controllers, the `LlmProvider`,
+  the tools and the prompts are wired, and how the model's SQL is restricted. Here a class comment explains the
+  wiring in a few short paragraphs, and comments mark each point where the Vaadin or Spring AI API is used in a way
+  that is not obvious.
+- **Everything else.** This is what the demo needs to run: the token budget, the logs, the Slack feedback, the
+  dataset, the entities and repositories, the session beans, the example documents, the layout and the styles. Only
+  maintainers read it. A class gets one or two sentences that say what it is for. A method, field or constant gets no
+  comment.
+
+In both kinds of parts, keep a comment for these things, in one to three sentences:
+
+- a workaround or a quirk of a library, with the condition under which it can be removed
+- a reason that the code cannot show, when the code would otherwise look wrong or unnecessary
+- a security or privacy rule, for example which data must not be logged
+- a threading or ordering rule
+
+Do not explain a decision that nobody would question. Do not describe what the caller does, how the UI looks, or
+what a test for the code checks.
 
 ### Tests
 
 A test method name says the behaviour in plain words, for example `rejectsFileOverSizeLimit`. Do not write a sentence
-with articles such as `aFileOverTheCapIsRefused`. Add a comment to a test only when the reason for the test or its
-setup is not obvious from the name and the body.
+with articles such as `aFileOverTheCapIsRefused`. A test has no comment. The exception is a setup or an expected value that
+a reader cannot understand from the name and the body, and then one sentence is enough. A test class has no class
+comment.
 
 ### Out of scope
 

@@ -33,10 +33,6 @@ import org.springframework.web.client.RestClient;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/**
- * Tests the message format, the escaping and the handling of Slack's responses against a mock server. No test calls
- * Slack.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class SlackFeedbackTest {
 
@@ -228,7 +224,6 @@ class SlackFeedbackTest {
         slackFeedback(URL).send(text, email, "localhost:8080/dashboard", USER);
     }
 
-    /** Expects one request with this message text and responds with {@code ok}. */
     private void expectMessage(String text) {
         slack.expect(requestTo(URL))
                 .andExpect(jsonPath("$.text").value(text))

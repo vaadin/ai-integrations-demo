@@ -10,11 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Starts the application and checks the database that {@link DataConfig} filled. */
 @SpringBootTest
 class DataConfigTest {
 
-    /** The expected row count of every table that the loader fills. The dataset was generated for 2026-09-07. */
     private static final Map<String, Integer> ROWS = Map.ofEntries(
             Map.entry("users", 12),
             Map.entry("warehouses", 3),
@@ -49,10 +47,6 @@ class DataConfigTest {
                 .isEqualTo(rows));
     }
 
-    /**
-     * The set-up scripts add the demo users and a dashboard for each of them. A dashboard has two to five widgets, and
-     * each widget has one prompt and one response. The first two widgets of Test User come from the dataset.
-     */
     @Test
     void runsSetupScripts() {
         assertThat(jdbc.queryForList("select user_id from scope_assignment order by user_id", Integer.class))
@@ -65,10 +59,6 @@ class DataConfigTest {
                 .isEqualTo(28);
     }
 
-    /**
-     * Every region and every country has its own schema of filtered views and its own database account. The views
-     * have the names of the base tables.
-     */
     @Test
     void createsScopedViewsAndAccounts() {
         assertThat(jdbc.queryForList("select table_schema, count(*) as views from information_schema.views"

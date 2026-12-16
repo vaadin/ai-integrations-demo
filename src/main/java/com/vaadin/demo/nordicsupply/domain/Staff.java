@@ -8,10 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
-/**
- * Maps the {@code staff} view of the bundled dataset. A row is an employee. The user switcher shows {@code fullName}
- * as the name of a demo user.
- */
+/** Maps the {@code staff} view of the bundled dataset. A row is an employee. */
 @Entity
 @Table(name = "staff")
 @Immutable

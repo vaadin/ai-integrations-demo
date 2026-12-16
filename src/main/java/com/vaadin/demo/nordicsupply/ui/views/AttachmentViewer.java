@@ -35,12 +35,11 @@ import com.vaadin.demo.nordicsupply.util.Images;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
 /**
- * Shows a customer message and highlights the places that the AI read a form value from. A PDF is shown as one image
- * per page, an image as it is, and a text as preformatted text.
+ * Shows a customer message and highlights the places that the AI read a form value from.
  * <p>
  * Vaadin's form filler reports the source of a value as text snippets. For a PDF or an image, each snippet has a
  * region of a page, in fractions of the page width and height. The viewer draws an outline over the page image and
- * positions it in percent, so the outline fits at every display size.
+ * positions it in percent.
  * <p>
  * The model only estimates the region. For a PDF, the viewer therefore searches for the snippet in the text of the
  * PDF and outlines the position of that text (see {@link PdfText}). It uses the model's region when it does not find
@@ -50,15 +49,11 @@ class AttachmentViewer extends Div {
 
     private static final Logger LOG = LoggerFactory.getLogger(AttachmentViewer.class);
 
-    /** The maximum number of PDF pages that the viewer shows. A customer message normally has one or two pages. */
     static final int MAX_PAGES = 10;
 
     /**
      * Returns the attachment to send to the model. A PDF with more than {@link #MAX_PAGES} pages is cut to its first
-     * {@code MAX_PAGES} pages, so that the model reads the same pages as the user sees. Any other attachment is
-     * returned unchanged.
-     *
-     * @throws java.io.UncheckedIOException when PDFBox cannot read the PDF
+     * {@code MAX_PAGES} pages, so that the model reads the same pages as the user sees.
      */
     static AiAttachment shownPages(AiAttachment attachment) {
         if (!Pdfs.MIME_TYPE.equals(attachment.mimeType())) {
@@ -70,20 +65,18 @@ class AttachmentViewer extends Div {
                 : new AiAttachment(attachment.name(), attachment.mimeType(), pages);
     }
 
-    /** The resolution of a rendered PDF page. It is twice the 72 DPI of PDF points, for high-density screens. */
     private static final float DPI = 144;
 
     private static final String SOURCE = "source";
 
     private final List<Div> pages = new ArrayList<>();
-    /** The text of a PDF with the position of each character, or {@code null} for an image or a text. */
+    /** The text of a PDF, or {@code null} for an image or a text. */
     private final PdfText printed;
 
     private final Pre text;
     private final String plain;
     private final String geometry;
 
-    /** The source that is highlighted at the moment, or {@code null}. */
     private ValueSource shown;
 
     AttachmentViewer(AiAttachment attachment) {
@@ -110,8 +103,7 @@ class AttachmentViewer extends Div {
                 shape = geometry(document);
                 layout = PdfText.of(document, MAX_PAGES);
             } catch (IOException e) {
-                // Not expected, because ClaimsView reads the PDF before it creates the viewer. If it happens, the
-                // viewer shows no pages.
+                // Not expected, because ClaimsView reads the PDF before it creates the viewer.
                 LOG.warn("A PDF could not be read", e);
             }
             geometry = shape;
@@ -140,23 +132,10 @@ class AttachmentViewer extends Div {
         add(page);
     }
 
-    /**
-     * Returns a description of the attachment's dimensions for the prompt: the number of pages and their size for a
-     * PDF, or the size in pixels for an image. The model needs it to report page regions. Returns an empty string for
-     * a text, or when the dimensions cannot be read.
-     */
     String geometry() {
         return geometry;
     }
 
-    /**
-     * Highlights the source of a value and removes the highlights of the previous source. On a PDF or an image, each
-     * snippet gets an outline on its page. In a text, each snippet is marked where it occurs. A CSS class on each
-     * highlight says how confident the model was. The model's reasoning is not a place in the message, so it gets no
-     * highlight. The first highlight is scrolled into view.
-     *
-     * @param source the source to highlight, or {@code null} to remove all highlights
-     */
     void show(ValueSource source) {
         // The form reports a null source each time the focus moves between fields that the AI did not fill.
         if (Objects.equals(source, shown)) {
@@ -175,14 +154,11 @@ class AttachmentViewer extends Div {
             return;
         }
         Div first = null;
-        // The tooltip of an outline shows the model's reasoning, or the quoted text when there is no reasoning.
         var reasoning = ValueSources.reasoning(source);
         for (var extract : ValueSources.snippets(source)) {
             if (extract.location() instanceof PageRegion region
                     && region.page() >= 1
                     && region.page() <= pages.size()) {
-                // For a PDF, use the position of the snippet in the PDF text. Use the model's region when the PDF
-                // text does not contain the snippet.
                 var places = printed == null
                         ? List.of(region.rect())
                         : printed.find(extract.text(), region.page(), region.rect())
@@ -211,10 +187,6 @@ class AttachmentViewer extends Div {
         return box;
     }
 
-    /**
-     * Rebuilds the text and marks each snippet at its first occurrence. The search ignores case and differences in
-     * whitespace. A snippet that overlaps an earlier mark is not marked.
-     */
     private void mark(ValueSource source) {
         text.removeAll();
         var marks = new ArrayList<int[]>();
@@ -247,8 +219,7 @@ class AttachmentViewer extends Div {
 
     /**
      * Creates a handler that renders one PDF page as a PNG image when the browser requests it. The rendering runs in
-     * the download request and does not hold the session lock. The server keeps only the PDF in memory, not the
-     * rendered images.
+     * the download request and does not hold the session lock.
      */
     private static DownloadHandler rendered(AiAttachment pdf, int page) {
         return DownloadHandler.fromInputStream(event -> {
@@ -260,7 +231,6 @@ class AttachmentViewer extends Div {
         });
     }
 
-    /** Describes the pages and their size in points. Gives one size when all pages have the same size. */
     private static String geometry(PDDocument document) {
         var count = document.getNumberOfPages();
         var sizes = new ArrayList<String>();
@@ -283,7 +253,6 @@ class AttachmentViewer extends Div {
         return String.format(Locale.ROOT, "%.2f%%", fraction * 100);
     }
 
-    /** Returns the CSS class for the confidence: {@code high}, {@code medium}, {@code low} or {@code unrated}. */
     private static String confidenceOf(ConfidenceLevel confidence) {
         return confidence == null ? "unrated" : confidence.name().toLowerCase(Locale.ROOT);
     }

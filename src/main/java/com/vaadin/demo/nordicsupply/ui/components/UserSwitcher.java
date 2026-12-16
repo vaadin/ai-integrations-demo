@@ -17,14 +17,10 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 
 /**
- * The user switcher in the navigation drawer. The demo has no login. The button shows the name and the initials of
- * the selected demo user, and its popover lists all demo users with their regions.
+ * The user switcher in the navigation drawer. The demo has no login.
  * <p>
- * Selecting a user changes the user of the whole session. Every browser tab of the session then reloads its page, so
- * that each view is created again for the new user.
- * <p>
- * The popover is modal, and it is not a child of the drawer. Flow adds it to the UI, so the drawer cannot hide the
- * open popover when it closes on a small screen. The popover closes on navigation.
+ * The popover is not a child of the drawer. Flow adds it to the UI, so the drawer cannot hide the open popover when
+ * it closes on a small screen.
  */
 public class UserSwitcher extends Button implements AfterNavigationObserver {
 
@@ -65,13 +61,11 @@ public class UserSwitcher extends Button implements AfterNavigationObserver {
         });
     }
 
-    /** Closes the popover when it is still open after a navigation. */
     @Override
     public void afterNavigation(AfterNavigationEvent event) {
         popover.close();
     }
 
-    /** Creates the list item for a demo user: the avatar with the initials, the name and the region. */
     private static Div item(SignedInUser user) {
         var name = new Div(user.name());
         name.addClassName("name");

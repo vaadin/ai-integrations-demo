@@ -23,19 +23,13 @@ class TurnGuardTest {
 
     private static final UUID VISIT = UUID.randomUUID();
 
-    /**
-     * The caller of every request in these tests. The address is {@code null}, because a test has no Vaadin request.
-     */
+    /** The address is {@code null}, because a test has no Vaadin request. */
     private static final Caller CALLER = new Caller(VISIT, null);
 
     private final UsageLog usage = mock(UsageLog.class);
 
     private final TurnGuard guard = Budgets.budget(usage).guard("claims", VISIT);
 
-    /**
-     * The server must check the size too, because a request that does not come from the browser skips the browser's
-     * check.
-     */
     @Test
     void rejectsFileOverSizeLimit() {
         var cap = 10 * 1024 * 1024;
@@ -75,7 +69,6 @@ class TurnGuardTest {
         verify(usage).refused(new Request(CALLER, "claims", null, List.of(longText)), "max-text-length");
     }
 
-    /** The guard rejects the question itself and records the rejection. It does not ask the budget. */
     @Test
     void rejectsQuestionOverLengthLimit() {
         var question = "x".repeat(Budgets.DEFAULTS.maxQuestionLength() + 1);

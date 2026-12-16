@@ -72,7 +72,6 @@ class QueryPanelTest {
         assertThat(chips()).extracting(Button::getText).containsExactly("Claims open over 7 days");
     }
 
-    /** Every sent question is a paid model request, so a click on a suggestion must not send it. */
     @Test
     void suggestionReplacesQuestionWithoutSending() {
         question().setValue("Late shipments");
@@ -102,7 +101,6 @@ class QueryPanelTest {
         assertThat(question().getMaxLength()).isEqualTo(500);
     }
 
-    /** The server checks the length too, because a modified client can send a longer question. */
     @Test
     void keepsQuestionOverLengthLimitInFieldWithError() {
         question().setValue("x".repeat(501));
@@ -128,7 +126,6 @@ class QueryPanelTest {
                 .orElseThrow();
     }
 
-    /** Returns the send button. It is the only button that is not a suggestion. */
     private Button send() {
         return descendants()
                 .filter(Button.class::isInstance)

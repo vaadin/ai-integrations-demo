@@ -31,15 +31,11 @@ public final class TestUi {
 
     private TestUi() {}
 
-    /** Creates a UI with a session and sets it as the current UI. */
     public static UI withSession() {
         return withSession(new UI());
     }
 
     /**
-     * Gives the UI a session and sets it as the current UI. Use this method when the test needs its own UI subclass
-     * or mock, for example to replace the page.
-     * <p>
      * The session is also needed for signals. A signal effect of a component runs immediately only while the thread
      * holds the session lock. Under a UI without a session, the effect would be queued for {@code ui.access} and
      * would never run.
@@ -65,10 +61,6 @@ public final class TestUi {
         return ui;
     }
 
-    /**
-     * Sets the browser time zone of the UI. Flow normally receives it with the client details when a UI is created.
-     * All other client details stay {@code null}.
-     */
     public static void inTimeZone(UI ui, String zoneId) {
         ui.getInternals()
                 .setExtendedClientDetails(new ExtendedClientDetails(
@@ -76,7 +68,6 @@ public final class TestUi {
                         null, null, null));
     }
 
-    /** Makes a UI from {@link #withSession} show an empty view at the given path, like a navigation does. */
     public static void showRoute(UI ui, String path) {
         // showRouteTarget reads the deployment configuration, which the mocked service does not have.
         when(ui.getSession().getService().getDeploymentConfiguration()).thenReturn(mock(DeploymentConfiguration.class));

@@ -34,20 +34,10 @@ import com.vaadin.demo.nordicsupply.ui.views.DashboardView;
 /**
  * The application layout that wraps every view. Its drawer contains the company name, the navigation and a footer.
  * There is no top bar, because each view has its own heading.
- * <p>
- * The navigation lists the views that have a {@code @Menu} annotation, sorted by its {@code order} value. The footer
- * contains the Give Feedback button, the Activity Log link, the Help button, the user switcher and a link to
- * vaadin.com. The Give Feedback button is added only when a valid Slack webhook URL is configured. The Activity Log
- * link is in the footer because the log is the audit log of the other views and not a place to start.
- * <p>
- * The Help button opens the readme of the current view. The readme also opens automatically the first time a view is
- * shown in a session. The Home view has no readme, so the Help button is hidden there. The user switcher selects one
- * of the demo users. Every navigation is written to the usage log with the id of the session's {@link Visit}.
  */
 @Layout
 public class MainLayout extends AppLayout implements AfterNavigationObserver {
 
-    /** The name of the fictional company that the demo application belongs to. */
     public static final String COMPANY = "Nordic Supply";
 
     private final Help help;
@@ -76,7 +66,6 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         for (var entry : MenuConfiguration.getMenuEntries()) {
             var item = new SideNavItem(entry.title(), entry.menuClass(), new SvgIcon(entry.icon()));
             if (entry.menuClass() == DashboardView.class) {
-                // The indicator marks the Dashboard as the view to start with.
                 item.setSuffixComponent(
                         new POIIndicator("Start here: the self-service dashboard the demo is built around"));
             }
@@ -98,15 +87,13 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
 
         addToDrawer(wordmark, scroller);
         if (slackFeedback.isOn()) {
-            // The page has one dialog instance, so a draft is still there when the user opens the dialog again.
             addToDrawer(new FeedbackButton(new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser)));
         }
         addToDrawer(foot, help, new UserSwitcher(currentUser), powered);
     }
 
     /**
-     * Updates the Help button for the view that the navigation has shown, and writes the view's route to the usage
-     * log. The title for the readme comes from the view's {@code @PageTitle} annotation.
+     * The title for the readme comes from the view's {@code @PageTitle} annotation.
      * {@code MenuConfiguration.getPageHeader} is not suitable, because it uses the application's
      * {@code PageTitleGenerator}, which adds the application name for the browser tab.
      */

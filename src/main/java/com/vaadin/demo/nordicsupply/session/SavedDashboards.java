@@ -19,24 +19,12 @@ import com.vaadin.demo.nordicsupply.domain.WidgetType;
  * <p>
  * Saved dashboards are kept in the session and not in the database, because everyone who opens the demo selects from
  * the same four demo users. A dashboard saved in the database would be shown to everyone else, and its chat messages
- * would be passed to their model as conversation history. In the session, a saved dashboard survives reloads, other
- * browser tabs and a switch of the demo user. A new session starts with the seeded dashboards again.
- * <p>
- * An application with real accounts would store the same records per user in its database. This bean is not
- * serializable, which matters only for session replication.
+ * would be passed to their model as conversation history.
  */
 @Component
 @VaadinSessionScope
 public class SavedDashboards {
 
-    /**
-     * A widget of a saved dashboard.
-     *
-     * @param sql the query that the widget runs. A chart also has its queries in {@code stateJson}.
-     * @param stateJson the widget's size and, for a chart, its queries and its chart configuration, in the format
-     *     that the widget writes. It is {@code null} for a seeded widget with the default size and configuration.
-     * @param history the widget's chat messages, oldest first, in the message type of Vaadin's AI components
-     */
     public record Kept(
             String title,
             String description,
@@ -52,28 +40,17 @@ public class SavedDashboards {
 
     private final SavedWidgetRepository seeds;
 
-    /** The dashboards saved in this session, by the id of the demo user. */
     private final Map<Integer, List<Kept>> saved = new HashMap<>();
 
     public SavedDashboards(SavedWidgetRepository seeds) {
         this.seeds = seeds;
     }
 
-    /**
-     * Returns the dashboard that was last saved for the demo user in this session, or the seeded dashboard.
-     *
-     * @param zone the time zone of the browser. The message times of a seeded chat are stored as local date-times and
-     *     are converted to instants in this zone, so the chat shows the same date and time in every time zone.
-     */
     public List<Kept> forUser(int userId, ZoneId zone) {
         var own = saved.get(userId);
         return own != null ? own : seeded(userId, zone);
     }
 
-    /**
-     * Stores the widgets, in the given order, as the demo user's dashboard for the rest of the session. An empty list
-     * is stored as an empty dashboard, so the seeded dashboard does not come back.
-     */
     public void save(int userId, List<Kept> dashboard) {
         saved.put(userId, List.copyOf(dashboard));
     }

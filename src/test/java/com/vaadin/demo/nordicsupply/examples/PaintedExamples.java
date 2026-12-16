@@ -7,7 +7,6 @@ public final class PaintedExamples {
 
     private PaintedExamples() {}
 
-    /** Returns the example with the given file name. */
     public static ExampleDocument named(String name) {
         return ALL.all().stream()
                 .filter(example -> example.name().equals(name))

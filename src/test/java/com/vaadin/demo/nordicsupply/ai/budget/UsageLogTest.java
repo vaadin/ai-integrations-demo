@@ -50,7 +50,6 @@ class UsageLogTest {
         return usage;
     }
 
-    /** Closes the file and returns the events written so far. */
     private List<Map<String, Object>> events() throws IOException {
         usage.close();
         var lines = Files.readAllLines(dir.resolve("usage-" + LocalDate.now() + ".jsonl"), UTF_8);
@@ -193,7 +192,6 @@ class UsageLogTest {
                 .doesNotThrowAnyException();
     }
 
-    /** The application must fail on start. Otherwise it would lose every event without anyone noticing. */
     @Test
     void failsOnStartWhenDirectoryIsNotWritable() throws IOException {
         var file = Files.writeString(dir.resolve("not-a-directory"), "");

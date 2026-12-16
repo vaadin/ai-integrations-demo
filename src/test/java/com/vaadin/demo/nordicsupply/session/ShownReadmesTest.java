@@ -14,10 +14,6 @@ class ShownReadmesTest {
     @Autowired
     private ConfigurableListableBeanFactory beans;
 
-    /**
-     * Without the session scope, the bean would be a singleton. A readme would then open automatically only for the
-     * first user who opens the view.
-     */
     @Test
     void beanIsVaadinSessionScoped() {
         assertThat(beans.getBeanDefinition("shownReadmes").getScope())

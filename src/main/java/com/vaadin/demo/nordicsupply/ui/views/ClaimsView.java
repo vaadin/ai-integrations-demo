@@ -70,9 +70,6 @@ import com.vaadin.demo.nordicsupply.util.Pdfs;
  * The claims view. The AI fills in a claim form from a customer message. The user checks the form and creates the
  * claim.
  * <p>
- * The left column has an upload area for the message. The message is an uploaded or dropped file, pasted text, or one
- * of the example files below the upload area. The right column has the {@link ClaimForm}.
- * <p>
  * AI wiring:
  * <ul>
  * <li>An {@link AiOrchestrator} sends each request. Its controller is the {@code FormAiController} of the form, which
@@ -82,14 +79,11 @@ import com.vaadin.demo.nordicsupply.util.Pdfs;
  * <li>The customer message is sent as an attachment, and the prompt is a fixed text. The system prompt tells the model
  * to read the message as data and not to follow instructions in it.</li>
  * <li>A {@link TurnGuard} checks each request against the {@link AiBudget} before the request starts.</li>
- * <li>Only one request runs at a time. The upload area and the examples are disabled while a request runs.</li>
+ * <li>Only one request runs at a time.</li>
  * </ul>
- * When the user provides a message, an {@link AttachmentViewer} shows it in place of the upload area and the examples.
- * After the AI has filled in the form, the viewer highlights the text that the AI read the value of the focused field
- * from. This information comes from the source tracking of the form filler.
- * <p>
- * The activity log records every AI request and every created claim. The usage log records every AI request and
- * every rejected request, through the guard.
+ * An {@link AttachmentViewer} shows the message. After the AI has filled in the form, the viewer highlights the text
+ * that the AI read the value of the focused field from. This information comes from the source tracking of the form
+ * filler.
  */
 @Route("claims")
 @PageTitle("Claims")
@@ -135,13 +129,9 @@ public class ClaimsView extends PageView implements HasReadme {
                     "Overview of the AI support"));
 
     /**
-     * The system prompt of the orchestrator.
-     * <p>
-     * The second-to-last rule is a workaround. A {@code ValueSource} has no field for the model's reasoning. So the
-     * model reports its reasoning as one more source extract, without a location and with a text that starts with
-     * {@link ValueSources#REASONING}. {@link ValueSources} separates the reasoning from the quoted snippets. The
-     * workaround can be removed when {@code ValueSource} supports an explanation. That needs a feature request on
-     * flow-components.
+     * The second-to-last rule is a workaround. A {@code ValueSource} has no field for the model's reasoning (see
+     * {@link ValueSources}). The workaround can be removed when {@code ValueSource} supports an explanation. That
+     * needs a feature request on flow-components.
      */
     private static final String SYSTEM_PROMPT = """
             You work at the order desk of Nordic Supply, a wholesaler of outdoor equipment to retailers in Finland,
@@ -173,15 +163,14 @@ public class ClaimsView extends PageView implements HasReadme {
             - When the form is filled, answer with one short sentence: it is not shown to anyone.
             """.formatted(ValueSources.REASONING, ValueSources.REASONING);
 
-    /** The user message of every request. The customer message is sent as its attachment. */
     private static final String PROMPT = "Fill in the claim form from the attached customer message.";
 
     private static final String TEXT = "text/plain";
 
     /**
-     * Maps each accepted file extension to the MIME type that the file is sent to the model with. An email file
-     * ({@code .eml}) is sent as plain text. Vaadin's {@code SpringAiLlmProvider} sends only text, image, PDF, audio
-     * and video attachments to the model. It skips an attachment of another type, such as {@code message/rfc822}.
+     * An email file ({@code .eml}) is sent as plain text. Vaadin's {@code SpringAiLlmProvider} sends only text,
+     * image, PDF, audio and video attachments to the model. It skips an attachment of another type, such as
+     * {@code message/rfc822}.
      */
     private static final Map<String, String> MIME_TYPES = Map.of(
             "eml", TEXT,
@@ -193,45 +182,33 @@ public class ClaimsView extends PageView implements HasReadme {
             "webp", "image/webp",
             "gif", "image/gif");
 
-    /** The accepted file extensions, each with a leading dot, as the upload component expects them. */
     static final List<String> ACCEPTED = MIME_TYPES.keySet().stream()
             .sorted()
             .map(extension -> "." + extension)
             .toList();
 
-    /** The attachment name of a pasted text. */
     private static final String PASTED_TEXT = "Pasted text";
 
-    /**
-     * The JavaScript that reads the clipboard data of a paste event. Because of {@code @JsDefinition}, the script is
-     * part of the frontend bundle. It is not sent to the browser as a string that the browser must evaluate.
-     */
     @JsDefinition
     public interface ClipboardJs extends JsSnippets {
 
-        /** Returns the pasted data of the given MIME type, or {@code null} when the paste event has none. */
         @JsExpression("return event.clipboardData?.getData($0) || null;")
         DomEventData<String> clipboardData(String mimeType);
     }
 
-    /** The plain text of a paste event. The browser sends it to the server together with the event. */
     static final DomEventData<String> CLIPBOARD_TEXT =
             JsSnippets.of(ClipboardJs.class).clipboardData("text/plain");
 
     private final ClaimForm form;
     private final AiOrchestrator orchestrator;
-    /** Checks each request against the AI budget before it starts, and closes the turn when the response arrives. */
     private final TurnGuard guard;
 
-    /** The name of the message that the AI is reading, or {@code null} when no AI request is running. */
     private final ValueSignal<String> reading = new ValueSignal<>(null);
 
     private final Signal<Boolean> idle = reading.map(Objects::isNull);
 
-    /** The panel that shows the current message. It replaces the upload area and the examples. */
     private final Div message = new Div();
 
-    /** The viewer of the current message, or {@code null} when no message is open. */
     private final ValueSignal<AttachmentViewer> viewer = new ValueSignal<>(null);
 
     private final Signal<Boolean> messageShown = viewer.map(Objects::nonNull);
@@ -256,9 +233,8 @@ public class ClaimsView extends PageView implements HasReadme {
                 currentUser.get().scope().countries(),
                 Signal.not(idle));
         var turns = visit.turns(currentUser.get().id(), ActivityView.CLAIM_FORM);
-        // Every message is a new claim, so the provider keeps no conversation history. withMetadata adds the demo's
-        // date, time and weekday to each request. The model needs them to resolve a relative date such as "last
-        // week" when the message has no date.
+        // withMetadata adds the demo's date, time and weekday to each request. The model needs them to resolve a
+        // relative date such as "last week" when the message has no date.
         orchestrator = AiOrchestrator.builder(providers.forSingleTurns(), SYSTEM_PROMPT)
                 .withController(form.aiController())
                 .withMetadata(DemoClock::sessionContext)
@@ -269,8 +245,6 @@ public class ClaimsView extends PageView implements HasReadme {
                 .build();
         turns.watch(form.aiController(), form::summary);
 
-        // The view shows only the examples from customers in the countries of the selected demo user. The customer
-        // field does not offer other customers.
         var chooser = new Div(
                 dropZone(),
                 demoTip(examples.forCountries(currentUser.get().scope().countries())));
@@ -310,10 +284,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return READ_MORE;
     }
 
-    /**
-     * Creates the upload area. It accepts a file that the user chooses, drops or pastes, and an example file dragged
-     * from the list below. It also accepts text that the user pastes while the area or its button has the focus.
-     */
     private UploadDropZone dropZone() {
         var manager = new UploadManager(this);
         manager.setMaxFiles(1);
@@ -323,7 +293,6 @@ public class ClaimsView extends PageView implements HasReadme {
             manager.clearFileList();
             read(new AiAttachment(file.fileName(), mimeTypeOf(file.fileName()), data));
         }));
-        // The browser rejects a file that is too large or has an unsupported type, and does not upload it.
         manager.addFileRejectedListener(
                 e -> warn("The AI reads emails, text files, PDFs and images of up to " + guard.fileCap() + "."));
 
@@ -379,7 +348,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return zone;
     }
 
-    /** Creates the tip that explains the example files, and the list of example files. */
     private Div demoTip(List<ExampleDocument> examples) {
         var label = new Span("Demo Tip:");
         label.addClassName("label");
@@ -401,10 +369,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return tip;
     }
 
-    /**
-     * Creates the tile of one example file. A button with the icon and the name sends the file to the AI on click.
-     * The user can also drag this button to the upload area. The download link is visible on hover.
-     */
     private Component exampleFile(ExampleDocument example) {
         var file = example.attachment();
         var icon = new Span(new SvgIcon(example.isPdf() ? "icons/file.svg" : "icons/file-image.svg"));
@@ -437,14 +401,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return tile;
     }
 
-    /**
-     * Prepares the AI request for a message and shows the message. Does nothing while another request is running.
-     * <p>
-     * The guard rejects a file that is too large or a text that is too long, and the user sees the reason. A PDF with
-     * more pages than the viewer shows is cut to these pages, so that the model reads the same pages as the user. A
-     * PDF that PDFBox cannot read is not sent. Then the form is cleared. {@link #start} checks the budget and sends
-     * the request one server round trip later.
-     */
     private void read(AiAttachment attachment) {
         if (reading.peek() != null) {
             return;
@@ -477,9 +433,8 @@ public class ClaimsView extends PageView implements HasReadme {
     }
 
     /**
-     * Sends the request to the model when the budget allows it. This method runs after the browser has shown the empty
-     * form. The budget counts the request only here, so a browser that never responds does not keep a turn open. When
-     * the budget rejects the request, the user sees the reason, the message stays open and the form stays empty.
+     * Runs after the browser has shown the empty form. The budget counts the request only here, so a browser that
+     * never responds does not keep a turn open.
      */
     private void start(String prompt, AiAttachment message) {
         var attachments = List.of(message);
@@ -489,10 +444,6 @@ public class ClaimsView extends PageView implements HasReadme {
         });
     }
 
-    /**
-     * Shows the message in place of the upload area and the examples. The header has the name of the message, a
-     * status text and a close button. The viewer below the header shows the message itself.
-     */
     private void openMessage(String name, AttachmentViewer attachment) {
         var title = new Span(shown(name));
         title.addClassName("message-name");
@@ -514,16 +465,11 @@ public class ClaimsView extends PageView implements HasReadme {
         viewer.set(attachment);
     }
 
-    /** Removes the message and shows the upload area and the examples again. The form keeps its values. */
     private void closeMessage() {
         viewer.set(null);
         message.removeAll();
     }
 
-    /**
-     * Creates the notice that says that the AI filled in the form. The notice is visible when an AI request changed a
-     * field, the message is open and no AI request is running.
-     */
     private Div aiNotice() {
         var sparkle = new Span(new SvgIcon("icons/sparkle.svg"));
         sparkle.addClassName("sparkle");
@@ -535,10 +481,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return notice;
     }
 
-    /**
-     * Runs when the AI request has ended. Shows a warning when the request failed, and enables the upload area and the
-     * examples again. The update runs in {@code UI.access}, so the method is safe to call from any thread.
-     */
     private void turnEnded(ResponseEvent event) {
         getUI().ifPresent(ui -> ui.access(() -> {
             event.getError().ifPresent(error -> {
@@ -549,7 +491,6 @@ public class ClaimsView extends PageView implements HasReadme {
         }));
     }
 
-    /** Returns the name of a message for use in a sentence: the file name, or "the pasted text". */
     private static String shown(String name) {
         return PASTED_TEXT.equals(name) ? "the pasted text" : name;
     }
@@ -559,12 +500,6 @@ public class ClaimsView extends PageView implements HasReadme {
         notification.addThemeVariants(NotificationVariant.WARNING);
     }
 
-    /**
-     * Returns the MIME type that a file is sent to the model with, based on the file extension. See
-     * {@link #MIME_TYPES}.
-     *
-     * @throws IllegalArgumentException when the extension is not one of {@link #ACCEPTED}
-     */
     static String mimeTypeOf(String fileName) {
         var name = fileName.toLowerCase(Locale.ROOT);
         var type = MIME_TYPES.get(name.substring(name.lastIndexOf('.') + 1));

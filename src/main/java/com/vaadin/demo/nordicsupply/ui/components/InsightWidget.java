@@ -63,25 +63,21 @@ import com.vaadin.demo.nordicsupply.domain.WidgetType;
  * </ul>
  * The query result goes from the database to the grid or the chart. The model never receives rows.
  * <p>
- * The Dashboard view shows the chat in a popover beside the selected widget. It saves a widget as its query, its
- * layout and its chat messages. For a saved widget, {@link #restore} runs the query again, and the saved messages
- * become the conversation history of the new orchestrator.
+ * For a saved widget, {@link #restore} runs the query again, and the saved messages become the conversation history
+ * of the new orchestrator.
  */
 public class InsightWidget extends DashboardWidget {
 
-    /** The name that the chat shows on the model's messages. */
     public static final String ASSISTANT_NAME = "Assistant";
 
-    /** The duration of the error notification in milliseconds. It is long enough to read the text. */
     private static final int ERROR_NOTIFICATION_MS = 8000;
 
     /**
-     * The notification text for a failed AI request. It leaves out the exception message, because a provider's message
-     * can contain details such as the API key. The orchestrator writes the exception to the server log.
+     * The text leaves out the exception message, because a provider's message can contain details such as the API key.
+     * The orchestrator writes the exception to the server log.
      */
     private static final String FAILED = "The model could not answer. Try again; the details are in the server log.";
 
-    /** The placeholder of the chat input. It lists changes that the user can ask for. */
     private static final String CHAT_PLACEHOLDER =
             "Change the chart type, add or remove a column, narrow the period, or ask which data this is based on";
 
@@ -109,10 +105,6 @@ public class InsightWidget extends DashboardWidget {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /**
-     * The keys of the JSON in {@link State#json}. {@code LEGEND_OF_THE_WIDGET} stores the legend setting that the
-     * widget chose itself. Without it, a restored chart could not tell this setting from one that the user asked for.
-     */
     private static final String COLSPAN = "colspan";
 
     private static final String ROWSPAN = "rowspan";
@@ -123,12 +115,6 @@ public class InsightWidget extends DashboardWidget {
 
     private static final String LEGEND_OF_THE_WIDGET = "legendOfTheWidget";
 
-    /**
-     * The saved state of a widget.
-     *
-     * @param sql the widget's query. For a chart with several queries, all of them, separated by blank lines.
-     * @param json the column span and the row span and, for a chart, the queries and the chart configuration
-     */
     public record State(String sql, String json) {}
 
     private final WidgetType type;
@@ -138,45 +124,25 @@ public class InsightWidget extends DashboardWidget {
     private final ChartAiController chartController;
     private final ChatPanel chat = new ChatPanel();
 
-    /** The one-sentence description of the widget. The chat shows it above the messages. */
     private String description = "";
 
     private final Button ask = new Button("Edit", new SvgIcon("icons/sparkles.svg"));
     private final ProgressBar progress = new ProgressBar();
     private final AiOrchestrator orchestrator;
 
-    /**
-     * The legend setting that the widget last applied to the chart, see {@link #legend}. When the chart has another
-     * setting, the model made it.
-     */
     private Boolean legendOfTheWidget;
 
-    /**
-     * The clock for the timestamps of the chat messages. It has the fixed date of the demo (see {@link DemoClock}) and
-     * the time zone of the user's browser, so the chat shows the demo's date in every time zone. The date and time
-     * that the model receives use the Helsinki time zone, see {@link DemoClock#sessionContext}.
-     */
     private final DemoClock chatClock = DemoClock.forVisitor(UI.getCurrent());
 
-    /** The query that a saved grid widget was restored with. {@link #state} returns it when the query failed. */
     private String restoredSql;
 
     private SerializableConsumer<InsightWidget> changeListener = widget -> {};
 
     /**
-     * @param type whether the widget shows a chart or a grid. The type never changes.
-     * @param title the title until the model sets one: the user's question, or the title of a saved widget
      * @param db runs the queries of the grid or chart controller. Its database connection limits the rows to the
      *     countries that the user may see.
-     * @param providerWithTools creates the provider. Its argument is the object whose {@code @Tool} methods the model
-     *     may call. The widget passes itself, because it declares {@link #nameWidget}.
-     * @param guard checks each request against the AI budget before it is sent, and closes the request in the budget
-     *     when the response ends. Each widget needs its own guard, because a guard serves one orchestrator.
-     * @param userName the name that the chat shows on the user's messages
-     * @param history the earlier chat messages, oldest first. Empty for a new widget. For a saved widget, the chat
-     *     shows them and the model receives them as conversation history.
-     * @param turns records each AI request of the widget in the activity log: the question, the query that the model
-     *     set, and the response
+     * @param guard checks each request against the AI budget. Each widget needs its own guard, because a guard serves
+     *     one orchestrator.
      */
     public InsightWidget(
             WidgetType type,
@@ -205,7 +171,6 @@ public class InsightWidget extends DashboardWidget {
             visual = chart;
         } else {
             grid = new Grid<>();
-            // The grid only displays the query result, so its rows are not selectable.
             grid.setSelectionMode(Grid.SelectionMode.NONE);
             grid.setSizeFull();
             gridController = new GridAiController(grid, db);
@@ -223,7 +188,6 @@ public class InsightWidget extends DashboardWidget {
                 .withController(controller)
                 .withMetadata(DemoClock::sessionContext)
                 .withRequestInterceptor(turns.refusing(guard::admit))
-                // The progress bar is in the widget, so the user sees a running request while the chat is closed.
                 .withRequestListener(turns.asking(event -> progress.setVisible(true)))
                 // guard.closing runs first. The budget then counts the request as finished even if a later listener
                 // throws an exception.
@@ -257,14 +221,12 @@ public class InsightWidget extends DashboardWidget {
         setContent(content);
     }
 
-    /** Returns the system prompt with the widget's own type and the other type filled in. */
     private static String systemPrompt(WidgetType type) {
         return type == WidgetType.CHART
                 ? SYSTEM_PROMPT.formatted("chart", "table")
                 : SYSTEM_PROMPT.formatted("table", "chart");
     }
 
-    /** Returns the widget's chat. The Dashboard view shows it in a popover while the widget is selected. */
     public ChatPanel chat() {
         return chat;
     }
@@ -273,48 +235,32 @@ public class InsightWidget extends DashboardWidget {
         return type;
     }
 
-    /** Returns the one-sentence description of the widget, or an empty string while the widget has none. */
     public String description() {
         return description;
     }
 
-    /**
-     * Sets the description and shows it above the chat messages. The Dashboard view sets the description of a saved
-     * widget, and {@link #nameWidget} sets the one that the model wrote.
-     */
     public void setDescription(String description) {
         this.description = description == null ? "" : description;
         chat.setIntro(this.description);
     }
 
-    /** Adds a click handler for the Edit button in the widget's header. The Dashboard view opens the chat with it. */
     public void onAsk(SerializableConsumer<InsightWidget> handler) {
         ask.addClickListener(e -> handler.accept(this));
     }
 
-    /**
-     * Sets the listener that runs after each successful AI response. The response may have changed the widget's
-     * query, chart configuration, title or description. {@link #restore} does not call the listener.
-     */
     public void onChanged(SerializableConsumer<InsightWidget> listener) {
         changeListener = listener;
     }
 
     /**
-     * Sends a question to the model in the same way as the chat input does. Attach the widget to the UI first. A
-     * widget that is not attached ignores the title and the description from the model and does not call the
-     * {@link #onChanged} listener.
+     * Sends a question to the model. Attach the widget to the UI first. A widget that is not attached ignores the
+     * title and the description from the model and does not call the {@link #onChanged} listener.
      */
     public void ask(String question) {
         orchestrator.prompt(question);
         keepTheDemosDate();
     }
 
-    /**
-     * Returns the chat messages to save, oldest first. A question without a response is left out, for example after
-     * a failed request or a response without text. The timestamps are moved to the demo's date in the time zone of
-     * the user's browser.
-     */
     public List<ChatMessage> history() {
         var turns = orchestrator.getHistory();
         var saved = new ArrayList<ChatMessage>(turns.size());
@@ -358,8 +304,8 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Restores a saved widget. Sets its size and runs its query again with the controller's {@code restoreState}. This
-     * sends no request to the model. A chart without a saved configuration becomes a column chart.
+     * Restores a saved widget. The controller's {@code restoreState} runs the query again and sends no request to the
+     * model.
      */
     public void restore(String sql, String stateJson) {
         var json = stateJson == null || stateJson.isBlank() ? JSON.createObjectNode() : JSON.readTree(stateJson);
@@ -388,8 +334,7 @@ public class InsightWidget extends DashboardWidget {
 
     /**
      * Runs the widget's query again, for example after the user changed the country filter. The query executor gets
-     * its database connection for each query, so the result follows the new filter. This sends no request to the
-     * model. A widget that has not shown a result stays unchanged.
+     * its database connection for each query, so the result follows the new filter.
      */
     public void rerun() {
         var shown = state();
@@ -401,7 +346,7 @@ public class InsightWidget extends DashboardWidget {
     /**
      * Moves the timestamps of all chat messages to the demo's date and keeps their time of day. Vaadin's AI components
      * create a message with the time of the system clock, but the demo's date is fixed (see {@link DemoClock}), and
-     * saved chats use that date too. The method runs after every submitted question, also after a rejected one.
+     * saved chats use that date too.
      * <p>
      * Known limitation: the orchestrator creates the assistant message when the first token arrives, which is after
      * this method ran. The chat shows that message with the system date until the next question. {@link #history}
@@ -417,7 +362,7 @@ public class InsightWidget extends DashboardWidget {
 
     /**
      * Hides the columns with raw ids. The system prompt tells the model not to select them, but the model can still do
-     * it. The method runs each time the grid controller has rendered a query, and after a restore.
+     * it.
      */
     private void hideIdColumns() {
         for (var column : grid.getColumns()) {
@@ -434,13 +379,9 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Handles the end of an AI request. Hides the progress bar, then shows an error notification or calls the change
-     * listener.
-     * <p>
      * The orchestrator calls the response listener inside {@code UI.access} of the UI that sent the request. When that
      * UI is detached, it calls the listener without a session lock. The method therefore reads the widget's current UI
-     * and makes every change through {@code UI.access}. A widget that was removed from the page during the request has
-     * no UI, so nothing happens for it.
+     * and makes every change through {@code UI.access}.
      */
     private void onResponse(ResponseListener.ResponseEvent event) {
         getUI().ifPresent(ui -> ui.access(() -> progress.setVisible(false)));
@@ -455,14 +396,11 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Sets the title and the description of the widget. This method is a tool for the model. The widget's provider
-     * registers it on its Spring AI {@code ChatClient}. Spring AI builds the tool definition for the model from the
-     * tool name, the description and the parameter descriptions in the annotations.
+     * Sets the title and the description of the widget. This method is a tool for the model. Spring AI builds the tool
+     * definition for the model from the tool name, the description and the parameter descriptions in the annotations.
      * <p>
-     * The model calls the tool while a request runs. The call arrives on a thread of the provider, which does not hold
-     * the session lock, so the method makes its changes through {@code UI.access}. A widget that was removed from the
-     * page during the request keeps its title and description. The Dashboard view learns about the change from the
-     * {@link #onChanged} listener when the response ends.
+     * The call arrives on a thread of the provider, which does not hold the session lock, so the method makes its
+     * changes through {@code UI.access}.
      *
      * @return the tool result that the model receives
      */
@@ -485,9 +423,8 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Applies the widget's own chart settings and draws the chart again. The method runs each time the chart
-     * controller has rendered and after a restore, because the model's configuration and a saved configuration can
-     * both overwrite these settings.
+     * Applies the widget's own chart settings and draws the chart again. The model's configuration and a saved
+     * configuration can both overwrite these settings.
      */
     private void redraw() {
         styled(chart.getConfiguration());
@@ -495,10 +432,6 @@ public class InsightWidget extends DashboardWidget {
         chart.drawChart(true);
     }
 
-    /**
-     * Returns the configuration for a chart that was saved without one: a column chart. This type fits the seeded
-     * queries, which select a label and one number.
-     */
     private static Configuration columns() {
         var configuration = new Configuration();
         configuration.getChart().setType(ChartType.COLUMN);
@@ -506,10 +439,7 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Sets the default for the legend. A chart with several series shows the legend. A chart with one series hides
-     * it, because the legend would only repeat the widget's title.
-     * <p>
-     * A legend setting that the model made is kept, for example when the user asked to hide the legend. The method
+     * Shows the legend only for a chart with several series. A legend setting that the model made is kept. The method
      * changes the setting only when the chart has none, or when it is still the one that the widget applied last.
      */
     private void legend(Configuration configuration) {
@@ -520,13 +450,9 @@ public class InsightWidget extends DashboardWidget {
         }
     }
 
-    /**
-     * Applies the settings that every chart in a widget has. In styled mode, the demo's CSS styles the chart. Without
-     * it, Vaadin Charts uses the default light theme of Highcharts.
-     */
     private static void styled(Configuration configuration) {
         configuration.getChart().setStyledMode(true);
-        // The widget's header shows the title. A title inside the chart would repeat it and reduce the plot area.
+        // The widget's header shows the title.
         configuration.setTitle("");
         // Highcharts labels a y-axis without a title "Values". An empty title prevents that. A title that the model
         // set is kept.

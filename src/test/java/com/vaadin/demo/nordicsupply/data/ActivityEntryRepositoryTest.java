@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ActivityEntryRepositoryTest {
 
-    /** The sort order that the Activity log view uses. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "occurredAt", "id");
 
     private static final LocalDateTime NINE = LocalDateTime.of(2026, 9, 7, 9, 0);
@@ -57,10 +56,6 @@ class ActivityEntryRepositoryTest {
                 .containsExactly(tuple("Lars Nygaard", "Open claims"), tuple("Test User", "Late shipments last month"));
     }
 
-    /**
-     * The grid loads the log page by page, so the sort order must be unambiguous. The id decides the order of rows
-     * with the same timestamp.
-     */
     @Test
     void sortsRowsWithSameTimestampByIdDescending() {
         logged(visit, NINE, 1, "Written first", null);

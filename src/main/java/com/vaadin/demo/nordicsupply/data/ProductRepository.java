@@ -13,10 +13,6 @@ import com.vaadin.demo.nordicsupply.domain.Product;
 /** Reads products for the Products list view. */
 public interface ProductRepository extends JpaRepository<Product, Integer> {
 
-    /**
-     * A row of the Products list view. {@code listPrice} is the price that is valid on the dataset's date. It comes
-     * from {@code ProductCurrentPrice}.
-     */
     record Row(
             String sku,
             String name,
@@ -26,10 +22,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
             BigDecimal listPrice,
             boolean active) {}
 
-    /**
-     * Returns the products. {@code term} is a pattern from {@link SearchTerms#like} that is matched against the SKU,
-     * the name, the supplier and the category. An empty term matches every product.
-     */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.ProductRepository$Row(
                 p.sku, p.name, k.name, s.name, p.variant, cp.listPrice, p.active)

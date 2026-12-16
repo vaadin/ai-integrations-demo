@@ -46,23 +46,11 @@ import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
  * {@code AiOrchestrator}. The user can move, resize and remove widgets.
  * <p>
  * The Save button stores the widgets on screen in {@link SavedDashboards}, each with its title, description, SQL
- * query, state and conversation history. {@code SavedDashboards} keeps them until the session ends. When the view
- * opens, {@link #loadSaved()} reads the dashboard of the selected demo user. This is the seeded dashboard from the
- * database until the user saves their own. Restoring a widget runs its saved query again and sends no request to the
- * model. A page reload discards changes that were not saved.
+ * query, state and conversation history. When the view opens, {@link #loadSaved()} reads the dashboard of the
+ * selected demo user. Restoring a widget runs its saved query again and sends no request to the model.
  * <p>
- * The view has one chat {@link Popover} and shows the chat of one widget in it. A new question opens the popover next
- * to the new widget. The Edit button in a widget's header opens it for that widget, or closes it when it is already
- * open there. The popover also closes on Escape, with its close button, or on a click outside. A click on the widget
- * itself does not close it, so the user can use the grid or chart while the chat is open.
- * <p>
- * The country filter in the page heading limits the dashboard to one country of the user's region, or shows the whole
- * region. {@link CurrentUser} stores the value in the session, so all tabs share it. A change runs every widget's
- * query again on the database connection of the new scope. It sends no request to the model. It also does not enable
- * Save, because a saved query contains no country.
- * <p>
- * Each widget writes its AI requests to the activity log through a {@code TurnLog}. The {@link AiBudget} writes them
- * to the usage log.
+ * A change of the country filter runs every widget's query again on the database connection of the new scope. It
+ * sends no request to the model.
  * <p>
  * The view tracks the widget whose chat the popover shows in its own field, {@code active}. It never reads the
  * selected item of the {@link Dashboard} component, which the move, resize and remove controls use. That selection
@@ -74,10 +62,8 @@ import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
 @Menu(order = 1, title = "Dashboard", icon = "icons/file-chart-column.svg")
 public class DashboardView extends PageView implements HasReadme {
 
-    /** The design has three columns. The chat popover next to a widget is about one column wide. */
     private static final int MAX_COLUMNS = 3;
 
-    /** In a narrower column the axis labels of a chart overlap. */
     private static final String MIN_COLUMN_WIDTH = "20em";
 
     private static final String ROW_HEIGHT = "22em";
@@ -119,7 +105,6 @@ public class DashboardView extends PageView implements HasReadme {
                     "https://vaadin.com/docs/latest/flow/ai-support",
                     "Overview of the AI support"));
 
-    /** The suggested questions that the query panel shows for each widget type. */
     private static final List<String> TABLE_CHIPS =
             List.of("Late shipments last month, by week", "Claims open over 7 days", "Backorder lines by category");
 
@@ -151,10 +136,8 @@ public class DashboardView extends PageView implements HasReadme {
 
     private final CountryFilter filter;
 
-    /** The country filter value that the widgets on screen last ran their queries with. */
     private Scope shown;
 
-    /** Whether the dashboard on screen has changes that are not saved. */
     private boolean dirty;
 
     public DashboardView(
@@ -175,7 +158,6 @@ public class DashboardView extends PageView implements HasReadme {
         this.visit = visit;
         this.ownerId = user.get().id();
         filter = new CountryFilter(user.get().scope());
-        // Binds the filter to the session's value in both directions, so all tabs show the same country.
         filter.bindValue(user.filterSignal(), user::setFilter);
         shown = user.filter();
         save.addClassName("save-button");
@@ -215,12 +197,9 @@ public class DashboardView extends PageView implements HasReadme {
         popover.setPosition(PopoverPosition.END_TOP);
         popover.setAutofocus(true);
         popover.addClassName("dashboard-widget-popover");
-        // The listener sets the active widget from the popover's state. The active widget is the popover's target
-        // while the popover is open, and no widget while it is closed. The event fires for every change of the
-        // opened property, both from the server (popover.close()) and from the browser (Escape, an outside click,
-        // or the script in openAfterRender).
-        // Setting the active widget in activate() alone is not enough, because an event from the browser can
-        // arrive after the view has changed the active widget. Example: the user clicks Edit on another widget.
+        // The listener sets the active widget from the popover's state, for changes from the server and from the
+        // browser. Setting the active widget in activate() alone is not enough, because an event from the browser
+        // can arrive after the view has changed the active widget. Example: the user clicks Edit on another widget.
         // The outside click closes the popover in the browser. activate() makes the other widget active. Then the
         // close event arrives and clears the active widget. The open event that follows sets it again.
         popover.addOpenedChangeListener(
@@ -228,9 +207,7 @@ public class DashboardView extends PageView implements HasReadme {
         add(new AiPausedNotice(budget), dashboard, popover, query);
         loadSaved();
         layout();
-        // Runs every widget's query again when the country filter changes, in this tab or in another one. Each
-        // widget reads the connection for the current filter when it runs a query. A user switch also resets the
-        // filter, but every tab then reloads, so the effect ignores that change.
+        // A user switch also resets the filter, but every tab then reloads, so the effect ignores that change.
         Signal.effect(this, () -> {
             var chosen = user.filterSignal().get();
             if (user.get().id() == ownerId && !chosen.equals(shown)) {
@@ -256,10 +233,6 @@ public class DashboardView extends PageView implements HasReadme {
     }
 
     /**
-     * Restores the saved dashboard of the selected demo user. Each saved widget gets its title, description and
-     * conversation history, and {@link InsightWidget#restore} runs its saved query again. No request is sent to the
-     * model.
-     * <p>
      * {@code InsightWidget} passes the history to {@code AiOrchestrator.Builder.withHistory}. The chat then shows
      * the earlier messages, and the provider sends them to the model with the next question.
      * <p>
@@ -287,7 +260,6 @@ public class DashboardView extends PageView implements HasReadme {
         }
     }
 
-    /** Opens the popover with the widget's chat next to the widget. Closes it when it is already open there. */
     private void activate(InsightWidget widget) {
         if (widget == active && popover.isOpened()) {
             popover.close(); // This fires the opened-change event on the server. Its listener clears active.
@@ -323,13 +295,10 @@ public class DashboardView extends PageView implements HasReadme {
      * avoids this.
      */
     private void openAfterRender() {
-        // The script sets the property in the browser, because animation frames exist only there. The new value
-        // syncs back to the server.
         popover.getElement()
                 .executeJs("requestAnimationFrame(() => requestAnimationFrame(() => { this.opened = true; }))");
     }
 
-    /** Sets the active widget and moves the {@code active} CSS class, which draws an outline, to it. */
     private void setActive(InsightWidget widget) {
         if (active != null && active != widget) {
             active.removeClassName("active");
@@ -340,7 +309,6 @@ public class DashboardView extends PageView implements HasReadme {
         }
     }
 
-    /** Adds a widget of the given type at the end of the dashboard, opens its chat and sends the question. */
     private void ask(String question, WidgetType type) {
         var widget = newWidget(type, question, List.of());
         dashboard.add(widget);
@@ -360,10 +328,6 @@ public class DashboardView extends PageView implements HasReadme {
      * <li>The {@code TurnGuard} checks every question against the AI budget before it is sent.</li>
      * <li>The {@code TurnLog} writes the widget's AI requests to the activity log.</li>
      * </ul>
-     * Every successful AI response marks the dashboard as changed, so that Save becomes enabled.
-     *
-     * @param title the question for a new widget, or the saved title
-     * @param history the saved conversation history, or an empty list for a new widget
      */
     private InsightWidget newWidget(WidgetType type, String title, List<ChatMessage> history) {
         var db = new JdbcQueryExecutor(() -> connections.templateFor(user.filter()), pack);
@@ -405,11 +369,6 @@ public class DashboardView extends PageView implements HasReadme {
         save.addThemeVariants(ButtonVariant.PRIMARY);
     }
 
-    /**
-     * Saves the dashboard on screen for the rest of the session. It stores every widget that has shown a result, in
-     * the order on the dashboard, with its conversation history. A widget without a result is not saved, and the
-     * notification tells the user.
-     */
     private void save() {
         var widgets = widgets();
         var kept = new ArrayList<SavedDashboards.Kept>();

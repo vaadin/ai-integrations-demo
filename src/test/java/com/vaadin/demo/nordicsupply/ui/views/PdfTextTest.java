@@ -11,13 +11,8 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.examples.PaintedExamples;
 
-/**
- * The tests use the "Damaged pallet" example. Its first page is an exported email. Its second page is a scanned
- * delivery note with handwriting and a stamp.
- */
 class PdfTextTest {
 
-    /** An estimate in the centre of the page, for tests in which the choice of the occurrence does not matter. */
     private static final Rect ANYWHERE = new Rect(0.5, 0.5, 0.01, 0.01);
 
     private static PdfText damagedPallet;

@@ -21,7 +21,6 @@ class ErrorsTest {
         assertThat(Errors.rootMessage(new RuntimeException("x".repeat(10)), 10)).isEqualTo("x".repeat(10));
     }
 
-    /** An emoji is two {@code char} values in a Java string, but it counts as one character. */
     @Test
     void doesNotCutSurrogatePairInHalf() {
         assertThat(Errors.rootMessage(new RuntimeException("x".repeat(9) + "\uD83D\uDE9A trucks"), 10))

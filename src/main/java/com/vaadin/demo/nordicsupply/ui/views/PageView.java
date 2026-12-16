@@ -18,7 +18,6 @@ public abstract class PageView extends Main {
         add(heading);
     }
 
-    /** Returns the page heading, so that a view can add its actions to it. */
     protected PageHeading heading() {
         return heading;
     }

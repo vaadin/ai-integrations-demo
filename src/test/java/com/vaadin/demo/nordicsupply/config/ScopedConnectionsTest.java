@@ -18,16 +18,12 @@ import com.vaadin.demo.nordicsupply.ai.JdbcQueryExecutor;
 import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/**
- * Checks what the connection of each region and of each country can read: the rows of its own countries, through its
- * own schema of views, and nothing else.
- */
 @SpringBootTest
 class ScopedConnectionsTest {
 
     private static final String COUNTRIES = "SELECT DISTINCT country FROM customers";
 
-    /** The views of tables without customer data. Every scope reads all their rows. */
+    /** The views of tables without customer data. */
     private static final Set<String> CATALOGUE = Set.of(
             "WAREHOUSES",
             "CATEGORIES",
@@ -40,10 +36,7 @@ class ScopedConnectionsTest {
             "PRODUCT_CURRENT_PRICES",
             "STAFF");
 
-    /**
-     * All other views except {@code customers}. An entry has the view, its foreign key column and the parent view that
-     * the foreign key refers to.
-     */
+    /** An entry has the view, its foreign key column and the parent view that the foreign key refers to. */
     private static final List<List<String>> OWNERSHIP = List.of(
             List.of("delivery_addresses", "customer_id", "customers"),
             List.of("orders", "customer_id", "customers"),
@@ -68,7 +61,6 @@ class ScopedConnectionsTest {
     @Autowired
     private DataSource dataSource;
 
-    /** A model often writes these words as column aliases for a chart. H2 treats them as keywords by default. */
     @Test
     void allowsH2KeywordsAsColumnAliases() {
         for (var scope : Scopes.all()) {
@@ -81,7 +73,6 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** The views are created from {@code Scope.countries()}, so the database filters by the countries of the scope. */
     @Test
     void scopeReadsCustomersOfItsCountriesOnly() {
         for (var scope : Scopes.all()) {
@@ -91,10 +82,6 @@ class ScopedConnectionsTest {
         }
     }
 
-    /**
-     * Every row with customer data belongs to exactly one of the three regions. Every region reads all rows of the
-     * catalogue views.
-     */
     @Test
     void regionsPartitionCustomerRowsAndShareCatalogueViews() {
         var admin = new JdbcTemplate(dataSource);
@@ -124,10 +111,6 @@ class ScopedConnectionsTest {
         }
     }
 
-    /**
-     * The row counts of a region's countries add up to the row count of the region, so the country filter loses no
-     * rows. Every country reads all rows of the catalogue views.
-     */
     @Test
     void countriesPartitionRowsOfTheirRegion() {
         var views = new JdbcTemplate(dataSource)
@@ -154,7 +137,6 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** Every row that a scope can read must refer to a parent row that the scope can also read. */
     @Test
     void scopeReadsNoRowWithoutItsParentRow() {
         for (var scope : Scopes.all()) {
@@ -162,11 +144,7 @@ class ScopedConnectionsTest {
         }
     }
 
-    /**
-     * H2 runs a subquery over a view again for every outer row when it cannot cache the view. The views therefore
-     * contain their countries as literals. The test runs subqueries that a model typically writes, with a timeout of
-     * five seconds.
-     */
+    /** H2 runs a subquery over a view again for every outer row when it cannot cache the view. */
     @Test
     void runsSubqueriesOverViewsWithinTimeout() {
         var lars = connections.templateFor(Scopes.FI_EE);
@@ -183,7 +161,6 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** The counts for the region Finland and Estonia are the ones that the application's own lists show. */
     @Test
     void executorReturnsRowCountsOfRegion() {
         var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
@@ -221,7 +198,6 @@ class ScopedConnectionsTest {
                 .hasMessageContaining("Not enough rights for object \"SCOPED_SE_NO.CUSTOMERS\"");
     }
 
-    /** The error text is the same in both cases, so the model cannot find out whether a table exists. */
     @Test
     void reportsForbiddenAndMissingNamesWithSameText() {
         var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
@@ -248,7 +224,6 @@ class ScopedConnectionsTest {
         return template.queryForObject("SELECT COUNT(*) FROM " + view, Long.class);
     }
 
-    /** Returns the views with rows whose parent row the scope cannot read. */
     private List<String> orphans(Scope scope) {
         return connections.templateFor(scope).execute((ConnectionCallback<List<String>>) con -> {
             try (var statement = con.createStatement()) {

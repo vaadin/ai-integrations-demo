@@ -75,10 +75,6 @@ import com.vaadin.demo.nordicsupply.ui.components.CountryFilter;
 import com.vaadin.demo.nordicsupply.ui.components.InsightWidget;
 import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
 
-/**
- * Tests the Dashboard view: restoring the saved dashboard, creating widgets from questions, the chat popover, the
- * country filter and saving.
- */
 class DashboardViewTest {
 
     private final LlmProviders providers = mock(LlmProviders.class);
@@ -88,13 +84,10 @@ class DashboardViewTest {
     private final ActivityLog log = mock(ActivityLog.class);
     private final Visit visit = new Visit(log, Budgets.NO_USAGE_LOG);
 
-    /** The country filter of the session. The mocked {@link CurrentUser} reads and writes this signal. */
     private final SharedValueSignal<Scope> countries = new SharedValueSignal<>(Scopes.FI_EE);
 
-    /** Every provider that a widget received. Tests use the list to check which requests reached the model. */
     private final List<ScriptedProvider> models = new ArrayList<>();
 
-    /** The database behind every scoped connection in these tests. It has one table. */
     private static EmbeddedDatabase region;
 
     @BeforeAll
@@ -134,7 +127,6 @@ class DashboardViewTest {
         view = open();
     }
 
-    /** Opens the view. It loads the dashboard that the mocked {@link SavedDashboards} returns at that moment. */
     private DashboardView open() {
         return open(Budgets.budget());
     }
@@ -157,7 +149,6 @@ class DashboardViewTest {
                 .satisfies(notice -> assertThat(notice.isVisible()).isFalse());
     }
 
-    /** Gives every widget that is created from now on its own provider from the supplier, with the widget's tools. */
     private void modelAnswers(Supplier<ScriptedProvider> answering) {
         // doAnswer().when() does not call the mock. when(providers.forChat(any())) would run the previous answer
         // with null in place of the widget.
@@ -170,7 +161,6 @@ class DashboardViewTest {
                 .forChat(any());
     }
 
-    /** A saved grid widget with its conversation history. */
     private static SavedDashboards.Kept savedTable() {
         return new SavedDashboards.Kept(
                 "Our orders",
@@ -183,7 +173,6 @@ class DashboardViewTest {
                         new ChatMessage(ChatMessage.Role.ASSISTANT, "Listed by number.", null, null)));
     }
 
-    /** A saved chart widget without a chart configuration, like the seeded widgets. */
     private static SavedDashboards.Kept savedChart() {
         return new SavedDashboards.Kept(
                 "Orders by number",
@@ -206,7 +195,6 @@ class DashboardViewTest {
 
     @Test
     void emptyDashboardShowsOnlyQueryPanel() {
-        // The CSS uses this class for the layout of a page without widgets.
         assertThat(view.hasClassName("empty")).isTrue();
         assertThat(view.getChildren().toList()).containsSubsequence(dashboard(), panel());
         assertThat(dashboard().getWidgets()).isEmpty();
@@ -228,7 +216,6 @@ class DashboardViewTest {
         assertThat(view.getChildren().toList()).containsSubsequence(dashboard(), panel());
     }
 
-    /** The chat opens before the model responds. Its intro must show the description that the model sets later. */
     @Test
     void chatIntroShowsDescriptionFromModel() {
         ask("Late shipments last month");
@@ -239,10 +226,6 @@ class DashboardViewTest {
                 .containsExactly("Shipments after the date.");
     }
 
-    /**
-     * The model names the widget with a tool call while its response is still streaming. The title and the chat
-     * intro must change at that moment, and the intro must keep its text when the request fails afterwards.
-     */
     @Test
     void chatIntroUpdatesDuringRequestAndStaysAfterFailure() {
         Sinks.Many<String> reply = Sinks.many().unicast().onBackpressureBuffer();
@@ -302,7 +285,6 @@ class DashboardViewTest {
         assertThat(popover().isCloseOnOutsideClick()).isTrue();
     }
 
-    /** {@code Popover.close()} fires the opened-change event on the server, so no widget is active afterwards. */
     @Test
     void editClosesOpenChatAndOpensItAgain() {
         ask("Late shipments last month");
@@ -322,11 +304,6 @@ class DashboardViewTest {
         assertThat(widget.hasClassName("active")).isTrue();
     }
 
-    /**
-     * When the user clicks Edit on another widget, the outside click closes the popover in the browser. The close
-     * event from the client can arrive after the view has made the other widget active, and clears the active widget.
-     * The other widget must be active again after the open event from the client.
-     */
     @Test
     void editOnAnotherWidgetMovesChatDespiteLateCloseEvent() {
         ask("Late shipments last month");
@@ -358,10 +335,6 @@ class DashboardViewTest {
         verify(connections, never()).templateFor(argThat(scope -> !scope.equals(Scopes.FI_EE)));
     }
 
-    /**
-     * Restoring must show each saved chat, run each saved query on the user's region, and give the saved conversation
-     * history to the provider. It must not send a request to the model.
-     */
     @Test
     void restoresSavedWidgetsWithChatsWithoutModelRequest() {
         when(dashboards.forUser(eq(8), any())).thenReturn(List.of(savedTable(), savedChart()));
@@ -407,7 +380,6 @@ class DashboardViewTest {
         assertThat(save().isEnabled()).isFalse();
     }
 
-    /** A widget without a result stays on screen but is not saved. Save is disabled afterwards. */
     @Test
     void savesOnlyWidgetsWithResult() {
         when(dashboards.forUser(eq(8), any())).thenReturn(List.of(savedTable()));
@@ -437,10 +409,6 @@ class DashboardViewTest {
         assertThat(save().isEnabled()).isFalse();
     }
 
-    /**
-     * Saving is not a decision on an AI proposal, so it must not add an Applied row. The log has only the row of the
-     * AI request that created the widget.
-     */
     @Test
     void saveWritesNoActivityLogRow() {
         when(dashboards.forUser(eq(8), any())).thenReturn(List.of(savedTable()));
@@ -458,7 +426,6 @@ class DashboardViewTest {
         verify(log, never()).applied(any(), any(), any());
     }
 
-    /** A save can reach the server after a user switch and before the page reload. */
     @Test
     void savesForUserWhoOpenedViewAfterUserSwitch() {
         ask("Late shipments last month");
@@ -657,9 +624,8 @@ class DashboardViewTest {
     }
 
     /**
-     * Simulates that the popover opens or closes in the browser. Sets the {@code opened} property and fires the
-     * opened-change event as an event from the client. {@code Popover} also fires the event itself when the property
-     * value changes, so the view's listener can run twice. The second run has no effect.
+     * Simulates that the popover opens or closes in the browser. {@code Popover} also fires the event itself when
+     * the property value changes, so the view's listener can run twice.
      */
     private void clientReportsOpened(boolean opened) {
         popover().getElement().setProperty("opened", opened);
@@ -699,7 +665,6 @@ class DashboardViewTest {
                 .orElseThrow();
     }
 
-    /** Returns the text above the open chat, which describes the active widget. */
     private String intro() {
         return descendants(popover())
                 .filter(c -> c.hasClassName("chat-intro"))

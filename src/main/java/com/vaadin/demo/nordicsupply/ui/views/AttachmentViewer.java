@@ -55,7 +55,8 @@ class AttachmentViewer extends Div {
 
     /**
      * Returns the attachment to send to the model. A PDF with more than {@link #MAX_PAGES} pages is cut to its first
-     * pages, so that the model reads the same pages as the user sees. Any other attachment is returned unchanged.
+     * {@code MAX_PAGES} pages, so that the model reads the same pages as the user sees. Any other attachment is
+     * returned unchanged.
      *
      * @throws java.io.UncheckedIOException when PDFBox cannot read the PDF
      */
@@ -109,8 +110,8 @@ class AttachmentViewer extends Div {
                 shape = geometry(document);
                 layout = PdfText.of(document, MAX_PAGES);
             } catch (IOException e) {
-                // Not expected, because ClaimsView reads the PDF before it creates the viewer. The viewer then
-                // shows no pages.
+                // Not expected, because ClaimsView reads the PDF before it creates the viewer. If it happens, the
+                // viewer shows no pages.
                 LOG.warn("A PDF could not be read", e);
             }
             geometry = shape;

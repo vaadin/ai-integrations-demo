@@ -16,7 +16,7 @@ class CallerTest {
     private static final UUID VISIT = UUID.randomUUID();
 
     @AfterEach
-    void noRequest() {
+    void clearCurrentRequest() {
         CurrentInstance.clearAll();
     }
 

@@ -18,8 +18,9 @@ import org.hibernate.annotations.Immutable;
 /**
  * A widget of a seeded dashboard. Every session starts with the seeded dashboard of each demo user. A widget has a
  * title, a description, a type, its SQL query, its position on the dashboard and the messages of the chat that
- * created it. {@code stateJson} holds the settings that differ from the widget's defaults, for example the width or
- * the chart type.
+ * created it. {@code stateJson} is the state that {@code InsightWidget.restore} reads: the size of the widget and,
+ * for a chart, its queries and its chart configuration. It is {@code null} for a widget with the default size and
+ * configuration.
  * <p>
  * The bundled dataset contains the first two widgets of Test User. The set-up script
  * {@code db/setup/20-saved-dashboards.sql} adds the other widgets and all chat messages. The application only reads

@@ -38,7 +38,7 @@ class UsageLogTest {
     private UsageLog usage;
 
     @AfterEach
-    void closed() {
+    void closeUsageLog() {
         if (usage != null) {
             // On Windows the temporary directory can only be deleted after the file is closed.
             usage.close();

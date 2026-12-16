@@ -72,7 +72,7 @@ public class InsightWidget extends DashboardWidget {
     /** The name that the chat shows on the model's messages. */
     public static final String ASSISTANT_NAME = "Assistant";
 
-    /** The error notification stays visible long enough to read it. */
+    /** The duration of the error notification in milliseconds. It is long enough to read the text. */
     private static final int ERROR_NOTIFICATION_MS = 8000;
 
     /**
@@ -301,8 +301,9 @@ public class InsightWidget extends DashboardWidget {
     }
 
     /**
-     * Sends a question to the model in the same way as the chat input does. Attach the widget to the UI first,
-     * because the response changes only an attached widget.
+     * Sends a question to the model in the same way as the chat input does. Attach the widget to the UI first. A
+     * widget that is not attached ignores the title and the description from the model and does not call the
+     * {@link #onChanged} listener.
      */
     public void ask(String question) {
         orchestrator.prompt(question);
@@ -358,8 +359,7 @@ public class InsightWidget extends DashboardWidget {
 
     /**
      * Restores a saved widget. Sets its size and runs its query again with the controller's {@code restoreState}. This
-     * sends no request to the model. A chart without a saved configuration becomes a column chart. The charts of the
-     * seeded dashboards have none.
+     * sends no request to the model. A chart without a saved configuration becomes a column chart.
      */
     public void restore(String sql, String stateJson) {
         var json = stateJson == null || stateJson.isBlank() ? JSON.createObjectNode() : JSON.readTree(stateJson);
@@ -401,8 +401,11 @@ public class InsightWidget extends DashboardWidget {
     /**
      * Moves the timestamps of all chat messages to the demo's date and keeps their time of day. Vaadin's AI components
      * create a message with the time of the system clock, but the demo's date is fixed (see {@link DemoClock}), and
-     * saved chats use that date too. The method runs after every submitted question, also after a rejected one. A
-     * response that streams in later keeps its system timestamp in the chat until the next call.
+     * saved chats use that date too. The method runs after every submitted question, also after a rejected one.
+     * <p>
+     * Known limitation: the orchestrator creates the assistant message when the first token arrives, which is after
+     * this method ran. The chat shows that message with the system date until the next question. {@link #history}
+     * converts the timestamps again, so saved chats are not affected.
      */
     private void keepTheDemosDate() {
         for (var item : chat.messageList().getItems()) {
@@ -414,7 +417,7 @@ public class InsightWidget extends DashboardWidget {
 
     /**
      * Hides the columns with raw ids. The system prompt tells the model not to select them, but the model can still do
-     * it. The method runs each time the grid controller has rendered a query.
+     * it. The method runs each time the grid controller has rendered a query, and after a restore.
      */
     private void hideIdColumns() {
         for (var column : grid.getColumns()) {

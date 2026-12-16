@@ -17,17 +17,17 @@ import com.vaadin.demo.nordicsupply.domain.ActivityView;
  * request, with the prompt, a description of the data the model could read, and the model's proposal or answer. It
  * also has an entry when a user applies an AI result and when a rule rejects a prompt.
  * <p>
- * The views do not call this class directly. The listeners in {@code ai.TurnLog} call it. The Activity log view reads
- * the entries through {@link ActivityEntryRepository}.
+ * The views do not call this class directly. They write through {@code ai.TurnLog}. The Activity log view reads the
+ * entries through {@link ActivityEntryRepository}.
  * <p>
- * All users of the demo share the same four demo users, so every entry also stores the id of the session that wrote
- * it. A session reads only its own entries, and {@link #forget} deletes them when the session ends. The timestamps
- * come from {@code DemoClock}, in the Europe/Helsinki time zone.
+ * All users of the demo share the same four demo users, so every entry also stores the id of the {@code Visit} of
+ * the session that wrote it. A session reads only its own entries, and {@link #forget} deletes them when the session
+ * ends. The timestamps come from {@code DemoClock}, in the Europe/Helsinki time zone.
  */
 @Service
 public class ActivityLog {
 
-    /** Identifies who writes an entry: the session id ({@code visit}) and the id of the selected demo user. */
+    /** Identifies who writes an entry: the id of the session's {@code Visit} and the id of the selected demo user. */
     public record Author(UUID visit, int userId) implements Serializable {}
 
     private final ActivityEntryRepository entries;
@@ -89,7 +89,7 @@ public class ActivityLog {
                 now(), author.visit(), author.userId(), view, ActivityEntry.Decision.REJECTED, prompt, null, rule));
     }
 
-    /** Deletes the entries of a session. */
+    /** Deletes the entries of the session with the given visit id. */
     @Transactional
     public void forget(UUID visit) {
         entries.deleteByVisit(visit);

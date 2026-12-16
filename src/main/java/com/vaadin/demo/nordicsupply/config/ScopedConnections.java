@@ -23,10 +23,10 @@ import com.vaadin.demo.nordicsupply.session.Scopes;
  * <p>
  * One account per scope works for the country filter only because the filter has few, fixed values and every country
  * is part of a region. It is not a general pattern for filtering. A date range or a second filter needs views that
- * read a value which the application sets before each query. In PostgreSQL, this is a policy that reads
- * {@code current_setting()}. H2 cannot cache such a view (see {@code db/scoped-views.sql}). A query can change such a
- * value. Such a value may therefore only narrow what a user chose to see. What a user is allowed to see must depend
- * on the account or role.
+ * read a value which the application sets before each query, or in PostgreSQL a policy that reads
+ * {@code current_setting()}. H2 cannot cache a view that reads such a value (see {@code db/scoped-views.sql}). A query
+ * can also change the value. Use such a value only to narrow what a user chose to see. What a user is allowed to see
+ * must depend on the account or role.
  * <p>
  * The accounts exist only to give the database a user to filter by. The demo's users switch between them freely, and
  * the password is the one in the script. A deployment with a real database creates the accounts itself and keeps

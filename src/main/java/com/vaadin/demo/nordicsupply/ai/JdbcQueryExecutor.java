@@ -146,7 +146,7 @@ public class JdbcQueryExecutor implements QueryExecutor {
 
     /**
      * SQL states whose error message contains only text from the query: the SQL that the model wrote and the names in
-     * it. The model gets these messages unchanged, because it needs them to correct the query. The states cover a
+     * it. The model gets these messages, because it needs them to correct the query. The states cover a
      * syntax error, an unknown column or function, a column that is missing from GROUP BY, an ambiguous name, types
      * that cannot be compared, a subquery with more than one row, a wrong column count and a timeout.
      * <p>

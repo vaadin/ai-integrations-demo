@@ -28,8 +28,8 @@ import reactor.core.publisher.Flux;
  * OpenAI-compatible server. {@code new SpringAiLlmProvider(chatModel)} would be shorter, but it creates its own
  * client, and that client does not get this configuration.
  * <p>
- * By default, a {@link SpringAiLlmProvider} keeps the conversation history in its own chat memory and sends the last
- * 30 messages to the model with every request. An orchestrator restores a saved conversation into that chat memory
+ * By default, a {@link SpringAiLlmProvider} keeps the last 30 messages of the conversation in its own chat memory and
+ * sends them to the model with every request. An orchestrator restores a saved conversation into that chat memory
  * with {@code AiOrchestrator.Builder.withHistory}. The demo needs two kinds of provider:
  * <ul>
  * <li>{@link #forChat} keeps the conversation history. The dashboard widgets use it.</li>

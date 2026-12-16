@@ -5,7 +5,8 @@ in a realistic business application: the back office of **Nordic Supply**, a fic
 It has two business cases, and each one has its own view:
 
 - **Dashboard**: the user asks a question, and the AI creates a dashboard widget with a chart or a table.
-- **Claims**: the AI fills in a claim form from a customer's message.
+- **Claims**: the AI fills in a claim form from a customer's message. The message can be a PDF, an image or pasted
+  text.
 
 ## Data
 
@@ -38,8 +39,7 @@ docker run --rm -p 8080:8080 -e OPENAI_API_KEY ai-integrations-demo    # http://
 ```
 
 `-e OPENAI_API_KEY` passes the key from your shell to the container, so set the variable in your shell first. The key
-does not become part of the image. Without a key, the application still starts, and each AI request ends with an error
-message.
+does not become part of the image.
 
 Charts and Dashboard are commercial Vaadin components. The image is built without a Vaadin license, so the application
 shows Vaadin's commercial banner at the bottom of the page.

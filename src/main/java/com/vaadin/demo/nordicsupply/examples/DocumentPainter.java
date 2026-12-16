@@ -239,7 +239,7 @@ final class DocumentPainter {
         return this;
     }
 
-    /** Draws a signature as a few random loops. It starts at {@code x} on the baseline {@code y}. */
+    /** Draws a signature of the given width as a few random loops. It starts at {@code x} on the baseline {@code y}. */
     DocumentPainter signature(int x, int y, int width, Color ink) {
         var path = new Path2D.Double();
         path.moveTo(x, y);

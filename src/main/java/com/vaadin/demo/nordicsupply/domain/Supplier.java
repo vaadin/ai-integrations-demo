@@ -8,7 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * A supplier Nordic Supply buys from.
+ * A supplier that Nordic Supply buys from.
  */
 @Entity
 @Table(name = "suppliers")

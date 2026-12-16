@@ -35,7 +35,7 @@ import com.vaadin.demo.nordicsupply.ui.views.DashboardView;
  * The application layout that wraps every view. Its drawer contains the company name, the navigation and a footer.
  * There is no top bar, because each view has its own heading.
  * <p>
- * The navigation lists the views that have a {@code @Menu} annotation, in the order of the annotation. The footer
+ * The navigation lists the views that have a {@code @Menu} annotation, sorted by its {@code order} value. The footer
  * contains the Give Feedback button, the Activity Log link, the Help button, the user switcher and a link to
  * vaadin.com. The Give Feedback button is added only when a valid Slack webhook URL is configured. The Activity Log
  * link is in the footer because the log is the audit log of the other views and not a place to start.

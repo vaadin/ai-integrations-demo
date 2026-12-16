@@ -35,8 +35,8 @@ import com.vaadin.demo.nordicsupply.data.SearchTerms;
  * for each data type, such as {@link #text}, {@link #date} or {@link #money}.
  * <p>
  * Amounts and counts are formatted in the locale of the UI. The table reads the locale once, because the application
- * has only one locale. Dates and times use an ISO format. The search text is passed to the repository query as a
- * parameter, so it never becomes part of the SQL.
+ * has only one locale. Dates and times have a fixed format that does not depend on the locale. The search text is
+ * passed to the repository query as a parameter, so it never becomes part of the SQL.
  */
 public class DataTable<T> extends VerticalLayout {
 
@@ -56,7 +56,8 @@ public class DataTable<T> extends VerticalLayout {
 
     /**
      * @param name the accessible name of the grid. It says what the rows are.
-     * @param sort the sort order of the rows. It must be stable, otherwise paging can show a row twice.
+     * @param sort the sort order of the rows. It must give every row a fixed position, for example with a unique
+     *     column as the last sort key. Otherwise paging can show a row twice.
      * @param fetch the repository query. It receives a {@link SearchTerms#like} term and the page to load.
      * @param searchPlaceholder the placeholder of the search field
      */

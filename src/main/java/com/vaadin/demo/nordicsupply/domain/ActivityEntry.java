@@ -22,7 +22,7 @@ import jakarta.persistence.Table;
  * <p>
  * A decision entry records that a user applied an AI result, or that a rule rejected a prompt.
  * <p>
- * Every entry stores the session id ({@code visit}), the id of the selected demo user, the view and the time.
+ * Every entry stores the id of the session's {@code Visit}, the id of the selected demo user, the view and the time.
  */
 @Entity
 @Table(name = "activity_log")

@@ -76,7 +76,7 @@ import com.vaadin.demo.nordicsupply.util.Pdfs;
  * AI wiring:
  * <ul>
  * <li>An {@link AiOrchestrator} sends each request. Its controller is the {@code FormAiController} of the form, which
- * gives the model the tools that read and fill the fields.</li>
+ * is Vaadin's form filler. The controller gives the model the tools that read and fill the fields.</li>
  * <li>The provider comes from {@link LlmProviders#forSingleTurns()} and keeps no conversation history, because every
  * message is a new claim. The view also clears the form before each request.</li>
  * <li>The customer message is sent as an attachment, and the prompt is a fixed text. The system prompt tells the model
@@ -84,9 +84,9 @@ import com.vaadin.demo.nordicsupply.util.Pdfs;
  * <li>A {@link TurnGuard} checks each request against the {@link AiBudget} before the request starts.</li>
  * <li>Only one request runs at a time. The upload area and the examples are disabled while a request runs.</li>
  * </ul>
- * When the user gives a message, an {@link AttachmentViewer} shows it in place of the upload area. After the AI filled
- * in the form, the viewer highlights the text that the value of the focused field was read from. This information
- * comes from the source tracking of Vaadin's form filler.
+ * When the user provides a message, an {@link AttachmentViewer} shows it in place of the upload area and the examples.
+ * After the AI has filled in the form, the viewer highlights the text that the AI read the value of the focused field
+ * from. This information comes from the source tracking of the form filler.
  * <p>
  * The activity log records every AI request and every created claim. The usage log records every AI request and
  * every rejected request, through the guard.
@@ -180,8 +180,8 @@ public class ClaimsView extends PageView implements HasReadme {
 
     /**
      * Maps each accepted file extension to the MIME type that the file is sent to the model with. An email file
-     * ({@code .eml}) is sent as plain text, because Vaadin's AI components do not support {@code message/rfc822}
-     * attachments.
+     * ({@code .eml}) is sent as plain text. Vaadin's {@code SpringAiLlmProvider} sends only text, image, PDF, audio
+     * and video attachments to the model. It skips an attachment of another type, such as {@code message/rfc822}.
      */
     private static final Map<String, String> MIME_TYPES = Map.of(
             "eml", TEXT,
@@ -440,10 +440,10 @@ public class ClaimsView extends PageView implements HasReadme {
     /**
      * Prepares the AI request for a message and shows the message. Does nothing while another request is running.
      * <p>
-     * The guard rejects a file that is too large or a text that is too long, and the user sees the reason. A PDF is
-     * cut to the pages that the viewer shows, so that the model reads the same pages as the user. A PDF that PDFBox
-     * cannot read is not sent. Then the form is cleared. {@link #start} checks the budget and sends the request one
-     * server round trip later.
+     * The guard rejects a file that is too large or a text that is too long, and the user sees the reason. A PDF with
+     * more pages than the viewer shows is cut to these pages, so that the model reads the same pages as the user. A
+     * PDF that PDFBox cannot read is not sent. Then the form is cleared. {@link #start} checks the budget and sends
+     * the request one server round trip later.
      */
     private void read(AiAttachment attachment) {
         if (reading.peek() != null) {
@@ -471,7 +471,8 @@ public class ClaimsView extends PageView implements HasReadme {
         var prompt = shown.geometry().isEmpty() ? PROMPT : PROMPT + " It is " + shown.geometry() + ".";
         // Workaround, to be reported on flow-components. The form filler makes the fields read-only in the browser
         // when a request starts. A value that the server clears in the same round trip then stays visible for a
-        // moment. So the request starts one round trip later, after the browser has shown the empty form.
+        // moment. So the request starts one round trip later, after the browser has shown the empty form. Remove
+        // the workaround when the form filler handles this case.
         getElement().executeJs("return null").then(ignored -> start(prompt, message), error -> reading.set(null));
     }
 
@@ -536,7 +537,7 @@ public class ClaimsView extends PageView implements HasReadme {
 
     /**
      * Runs when the AI request has ended. Shows a warning when the request failed, and enables the upload area and the
-     * examples again. The response listener can run on a background thread, so the method uses {@code UI.access}.
+     * examples again. The update runs in {@code UI.access}, so the method is safe to call from any thread.
      */
     private void turnEnded(ResponseEvent event) {
         getUI().ifPresent(ui -> ui.access(() -> {

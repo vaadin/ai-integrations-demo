@@ -302,7 +302,7 @@ class DashboardViewTest {
         assertThat(popover().isCloseOnOutsideClick()).isTrue();
     }
 
-    /** No widget is active after the chat is closed. */
+    /** {@code Popover.close()} fires the opened-change event on the server, so no widget is active afterwards. */
     @Test
     void editClosesOpenChatAndOpensItAgain() {
         ask("Late shipments last month");
@@ -323,9 +323,9 @@ class DashboardViewTest {
     }
 
     /**
-     * When the user clicks Edit on another widget, the client closes the popover before the click reaches the server.
-     * The close event arrives after the view has made the other widget active. That widget must be active again after
-     * the client's open event.
+     * When the user clicks Edit on another widget, the outside click closes the popover in the browser. The close
+     * event from the client can arrive after the view has made the other widget active, and clears the active widget.
+     * The other widget must be active again after the open event from the client.
      */
     @Test
     void editOnAnotherWidgetMovesChatDespiteLateCloseEvent() {
@@ -656,7 +656,11 @@ class DashboardViewTest {
                 .orElseThrow();
     }
 
-    /** Simulates the opened-changed event that the client sends when the popover opens or closes in the browser. */
+    /**
+     * Simulates that the popover opens or closes in the browser. Sets the {@code opened} property and fires the
+     * opened-change event as an event from the client. {@code Popover} also fires the event itself when the property
+     * value changes, so the view's listener can run twice. The second run has no effect.
+     */
     private void clientReportsOpened(boolean opened) {
         popover().getElement().setProperty("opened", opened);
         ComponentUtil.fireEvent(popover(), new Popover.OpenedChangeEvent(popover(), true));

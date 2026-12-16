@@ -103,7 +103,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void offersRegionOnlyExamplesOfItsCountries() {
+    void offersOnlyExamplesOfUsersCountries() {
         assertThat(examplesOf(viewFor(NORTH)))
                 .extracting(
                         tile -> ((ExampleDocument) DragSource.configure(tile).getDragData()).name())

@@ -67,10 +67,10 @@ import com.vaadin.demo.nordicsupply.domain.RequestedResolution;
  * The fields are bound to a {@link Draft} with a {@link Binder}. The binder validates a value that the AI writes in
  * the same way as a value that a user enters.
  * <p>
- * Dependent fields: the contact and order fields offer the contacts and orders of the selected customer. The shipment
- * field offers the shipments of the selected order. Each of these fields is disabled until the field it depends on
- * has a value. The system prompt in {@code ClaimsView} tells the model to fill the fields in this order. When an
- * order has exactly one shipment, the form selects it.
+ * Some fields depend on another field. The contact and order fields offer the contacts and orders of the selected
+ * customer. The shipment field offers the shipments of the selected order. Each of these fields is disabled until the
+ * field it depends on has a value. The system prompt in {@code ClaimsView} tells the model to fill the fields in this
+ * order. When an order has exactly one shipment, the form selects it.
  * <p>
  * The Create button is enabled when the form is valid and the AI is not filling it in. The demo does not save claims.
  * Create shows a confirmation, clears the form and fires a {@link CreatedEvent}.
@@ -115,7 +115,11 @@ class ClaimForm extends Div {
         }
     }
 
-    /** The values of the form. The {@link Binder} binds each field to a property of this class by name. */
+    /**
+     * The values of the form. The {@link Binder} binds each field to a property of this class by name. The
+     * {@link FormAiController} gives the model the property name as the description of a field that has no
+     * description from {@code describeField}.
+     */
     public static class Draft {
 
         private CustomerRepository.Option customer;
@@ -305,7 +309,7 @@ class ClaimForm extends Div {
     /**
      * Returns the controller that connects this form to an AI orchestrator. Pass it to
      * {@code AiOrchestrator.Builder.withController}. The controller gives the model the tools that read and fill the
-     * fields. Use it for one orchestrator only.
+     * fields. It keeps the state of one running request, so use it for one orchestrator only.
      */
     FormAiController aiController() {
         return controller;
@@ -411,8 +415,8 @@ class ClaimForm extends Div {
         claimType.setItemLabelGenerator(ClaimForm::label);
 
         priority.setId("priority");
-        // The aura-surface class makes the group an Aura surface, like a field. The selected segment then gets the
-        // colour of the fields.
+        // The aura-surface class makes the group an Aura surface, like a field. The background of the segments
+        // then has the surface colour of the fields (see segmented.css).
         priority.addClassNames("segmented", "aura-surface");
         priority.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
         priority.setItems(Priority.values());
@@ -429,8 +433,8 @@ class ClaimForm extends Div {
         neededBy.setId("needed-by");
         neededBy.setPlaceholder("Choose Date");
         // The earliest date is the demo's current date, which is the fixed date of the bundled dataset. When the AI
-        // writes an earlier date, the form filler returns the validation error to the model, and the model corrects
-        // the date in the same request.
+        // writes an earlier date, the form filler returns the validation error to the model. The model can then
+        // correct the date in the same request.
         neededBy.setMin(LocalDate.now(DemoClock.CLOCK));
         // Dates use the ISO format, like the tables in the other views.
         neededBy.setI18n(new DatePicker.DatePickerI18n()

@@ -45,30 +45,29 @@ import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
  * widget on the dashboard. Each widget is an {@link InsightWidget} with its own chat and its own
  * {@code AiOrchestrator}. The user can move, resize and remove widgets.
  * <p>
- * <b>Saving and restoring.</b> The Save button stores the widgets on screen in {@link SavedDashboards}: for each
- * widget its title, description, SQL query, state and conversation history. {@code SavedDashboards} keeps them until
- * the session ends. When the view opens, {@link #loadSaved()} reads the dashboard of the selected demo user. This is
- * the seeded dashboard from the database until the user saves their own. For each saved widget, the view creates an
- * {@code InsightWidget} with the saved conversation history and runs the saved query again. Restoring sends no
- * request to the model. A page reload discards changes that were not saved.
+ * The Save button stores the widgets on screen in {@link SavedDashboards}, each with its title, description, SQL
+ * query, state and conversation history. {@code SavedDashboards} keeps them until the session ends. When the view
+ * opens, {@link #loadSaved()} reads the dashboard of the selected demo user. This is the seeded dashboard from the
+ * database until the user saves their own. Restoring a widget runs its saved query again and sends no request to the
+ * model. A page reload discards changes that were not saved.
  * <p>
- * <b>Chat popover.</b> The view has one {@link Popover} and shows the chat of one widget in it. A new question opens
- * the popover next to the new widget. The Edit button in a widget's header opens it for that widget, or closes it
- * when it is already open there. The popover also closes on Escape, with its close button, or on a click outside. A
- * click on the widget itself does not close it, so the user can use the grid or chart while the chat is open.
+ * The view has one chat {@link Popover} and shows the chat of one widget in it. A new question opens the popover next
+ * to the new widget. The Edit button in a widget's header opens it for that widget, or closes it when it is already
+ * open there. The popover also closes on Escape, with its close button, or on a click outside. A click on the widget
+ * itself does not close it, so the user can use the grid or chart while the chat is open.
  * <p>
- * <b>Country filter.</b> The filter in the page heading limits the dashboard to one country of the user's region, or
- * shows the whole region. {@link CurrentUser} stores the value in the session, so all tabs share it. A change runs
- * every widget's query again on the database connection of the new scope. It sends no request to the model. It also
- * does not enable Save, because a saved query contains no country.
+ * The country filter in the page heading limits the dashboard to one country of the user's region, or shows the whole
+ * region. {@link CurrentUser} stores the value in the session, so all tabs share it. A change runs every widget's
+ * query again on the database connection of the new scope. It sends no request to the model. It also does not enable
+ * Save, because a saved query contains no country.
  * <p>
- * <b>Logging.</b> Each widget writes its AI requests to the activity log through a {@code TurnLog}. The
- * {@link AiBudget} writes them to the usage log.
+ * Each widget writes its AI requests to the activity log through a {@code TurnLog}. The {@link AiBudget} writes them
+ * to the usage log.
  * <p>
- * <b>Active widget.</b> The {@link Dashboard} component has its own selected item, which its move, resize and remove
- * controls use. That selection follows keyboard focus and is cleared when focus leaves the widget, for example when
- * the user types into the chat. The view therefore tracks the widget whose chat the popover shows in its own field,
- * {@code active}, and never reads the dashboard's selection.
+ * The view tracks the widget whose chat the popover shows in its own field, {@code active}. It never reads the
+ * selected item of the {@link Dashboard} component, which the move, resize and remove controls use. That selection
+ * follows the keyboard focus and is cleared when the focus leaves the widget, for example when the user types into
+ * the chat.
  */
 @Route("dashboard")
 @PageTitle("Dashboard")
@@ -78,7 +77,7 @@ public class DashboardView extends PageView implements HasReadme {
     /** The design has three columns. The chat popover next to a widget is about one column wide. */
     private static final int MAX_COLUMNS = 3;
 
-    /** In a narrower column the axis labels of a chart overlap. Three columns fit from a width of about 1100px. */
+    /** In a narrower column the axis labels of a chart overlap. */
     private static final String MIN_COLUMN_WIDTH = "20em";
 
     private static final String ROW_HEIGHT = "22em";
@@ -216,12 +215,14 @@ public class DashboardView extends PageView implements HasReadme {
         popover.setPosition(PopoverPosition.END_TOP);
         popover.setAutofocus(true);
         popover.addClassName("dashboard-widget-popover");
-        // The listener sets the active widget from the popover's state: its target while the popover is open, and
-        // no widget while it is closed. activate() alone is not enough, because the client also opens and closes
-        // the popover, and its events can arrive late. Example: the user clicks Edit on another widget. The client
-        // closes the popover before the click reaches the server. The server handles the click and makes the other
-        // widget active. Then the close event arrives and clears the active widget, and the open event that
-        // follows sets it again.
+        // The listener sets the active widget from the popover's state. The active widget is the popover's target
+        // while the popover is open, and no widget while it is closed. The event fires for every change of the
+        // opened property, both from the server (popover.close()) and from the browser (Escape, an outside click,
+        // or the script in openAfterRender).
+        // Setting the active widget in activate() alone is not enough, because an event from the browser can
+        // arrive after the view has changed the active widget. Example: the user clicks Edit on another widget.
+        // The outside click closes the popover in the browser. activate() makes the other widget active. Then the
+        // close event arrives and clears the active widget. The open event that follows sets it again.
         popover.addOpenedChangeListener(
                 e -> setActive(e.isOpened() && popover.getTarget() instanceof InsightWidget widget ? widget : null));
         add(new AiPausedNotice(budget), dashboard, popover, query);
@@ -289,7 +290,7 @@ public class DashboardView extends PageView implements HasReadme {
     /** Opens the popover with the widget's chat next to the widget. Closes it when it is already open there. */
     private void activate(InsightWidget widget) {
         if (widget == active && popover.isOpened()) {
-            popover.close(); // The opened-change listener then clears the active widget.
+            popover.close(); // This fires the opened-change event on the server. Its listener clears active.
             return;
         }
         setActive(widget);
@@ -352,13 +353,14 @@ public class DashboardView extends PageView implements HasReadme {
     /**
      * Creates a widget and connects it to the AI services:
      * <ul>
-     * <li>The query executor asks for the database connection of the current country filter on every query. A
-     * widget therefore follows a filter change without being created again.
-     * <li>{@code providers::forChat} creates the widget's {@code LlmProvider}, which keeps the conversation history.
-     * <li>The {@code TurnGuard} checks every question against the AI budget before it is sent.
-     * <li>The {@code TurnLog} writes the widget's AI requests to the activity log.
+     * <li>The query executor gets the database connection of the current country filter for every query. A widget
+     * therefore follows a filter change without being created again.</li>
+     * <li>{@code providers::forChat} creates the widget's {@code LlmProvider}, which keeps the conversation
+     * history.</li>
+     * <li>The {@code TurnGuard} checks every question against the AI budget before it is sent.</li>
+     * <li>The {@code TurnLog} writes the widget's AI requests to the activity log.</li>
      * </ul>
-     * Every answered AI request marks the dashboard as changed, so that Save becomes enabled.
+     * Every successful AI response marks the dashboard as changed, so that Save becomes enabled.
      *
      * @param title the question for a new widget, or the saved title
      * @param history the saved conversation history, or an empty list for a new widget

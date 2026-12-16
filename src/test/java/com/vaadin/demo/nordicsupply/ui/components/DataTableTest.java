@@ -47,7 +47,7 @@ class DataTableTest {
     private final UI ui = new UI();
 
     @BeforeEach
-    void setCurrentUiWithDisplayLocale() {
+    void setCurrentUi() {
         ui.setLocale(DisplayLocale.LOCALE);
         UI.setCurrent(ui);
     }

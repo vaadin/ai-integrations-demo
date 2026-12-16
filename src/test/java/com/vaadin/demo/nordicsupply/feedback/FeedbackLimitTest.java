@@ -33,7 +33,7 @@ class FeedbackLimitTest {
     }
 
     @Test
-    void rejectsAddressAtLimitAndLogsOnlySessionId(CapturedOutput output) {
+    void rejectsAddressAtLimitAndDoesNotLogAddress(CapturedOutput output) {
         admitted(VISITOR, FeedbackLimit.MESSAGES_PER_ADDRESS);
 
         assertThat(limit.admit(VISITOR)).isFalse();

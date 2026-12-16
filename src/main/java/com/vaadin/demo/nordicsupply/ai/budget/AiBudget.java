@@ -29,10 +29,10 @@ import org.springframework.stereotype.Component;
  * <li>the number of tokens that the application instance may use per day
  * </ul>
  * The code calls one AI request a "turn". A turn lasts from the user's message to the end of the model's response and
- * includes the tool calls. {@link #admit} returns a {@link Turn} when the request is allowed. The caller must close the
- * turn when the response arrives. Otherwise {@link #admit} returns a {@link Refusal} with a message for the user. Views
- * do not call {@link #admit} directly. They connect a {@link TurnGuard} from {@link #guard} to their
- * {@code AiOrchestrator}.
+ * includes the tool calls. {@link #admit} returns a {@link Turn} when the request is allowed, and the caller must close
+ * the turn when the response arrives. {@link #admit} returns a {@link Refusal} with a message for the user when the
+ * request is rejected. Views do not call {@link #admit} directly. They connect a {@link TurnGuard} from {@link #guard}
+ * to their {@code AiOrchestrator}.
  * <p>
  * A turn that is still open after {@link AiBudgetProperties#turnDeadline()} is treated as lost, so that it cannot
  * occupy a slot until the next restart. The budget frees its slots and counts
@@ -43,12 +43,12 @@ import org.springframework.stereotype.Component;
  * holds across restarts.
  * <p>
  * The budget writes one line to the application log for every turn that ends and for every rejection. The line contains
- * the feature, the session id, and either the outcome with tokens and duration or the limit with the reason. It never
- * contains the prompt or the IP address. The {@link UsageLog} records the same events together with the prompt.
+ * the feature, the random id of the session (see {@link Caller#visit()}), and either the outcome with tokens and
+ * duration or the limit with the reason. It never contains the prompt or the IP address. The {@link UsageLog} records
+ * the same events together with the prompt.
  * <p>
  * All methods synchronize on the budget object. One lock is enough, because each call only updates a few counters and
- * writes log lines, and requests arrive as slowly as users type. If the usage log blocks on a slow disk, AI requests
- * wait for it.
+ * writes log lines, and users send requests slowly. If the usage log blocks on a slow disk, AI requests wait for it.
  */
 @Component
 public class AiBudget {
@@ -188,7 +188,7 @@ public class AiBudget {
     }
 
     /**
-     * The counters of one IP address key or of the application instance. The daily counters reset when the date
+     * The counters of one IP address key, or of the application instance. The daily counters reset when the date
      * changes.
      */
     private static final class Window {

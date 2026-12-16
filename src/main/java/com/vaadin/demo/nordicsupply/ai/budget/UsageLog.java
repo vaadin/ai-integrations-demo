@@ -37,9 +37,9 @@ import org.springframework.stereotype.Component;
  * The usage log is separate from the application log. It is also not stored in the database, because the database is
  * reset when the application restarts.
  * <p>
- * Spring Boot's structured logging writes the lines in the Logstash format. In addition to the standard Logstash
- * fields, every event has its time in {@code @timestamp} and its type in {@code event}. {@code message} is always
- * {@code null}. The other fields depend on the event type:
+ * Spring Boot's structured logging writes the lines in the Logstash format. Every event has the standard Logstash
+ * fields, with its time in {@code @timestamp}. {@code message} is always {@code null}. The type of the event is in the
+ * field {@code event}. The other fields depend on the event type:
  * <ul>
  * <li>{@code visit}: a session started. Fields: {@code visit}.
  * <li>{@code view}: the user opened a view. Fields: {@code visit} and {@code view}, the route of the view.
@@ -109,7 +109,8 @@ public class UsageLog {
     /**
      * Creates a logger in its own Logback context. This way no event reaches the application log, and the logging
      * configuration of the application does not change what is written here. The logger starts a new file every day,
-     * named by the date. It deletes files older than {@link #DAYS_KEPT} days when it starts and at each daily rollover.
+     * named by the date. It deletes files older than {@link #DAYS_KEPT} days when it starts and each time it starts a
+     * new file.
      * <p>
      * Throws an exception when it cannot write to the directory, which stops the application start. A later write
      * error, such as a full disk, only causes a warning in the application log.
@@ -249,7 +250,8 @@ public class UsageLog {
     }
 
     /**
-     * Cuts a rejected prompt to its first 500 characters. Counts code points, so that a surrogate pair is not split.
+     * Cuts a rejected prompt to its first {@value #KEPT_OF_A_REFUSED_PROMPT} characters and adds an ellipsis. Counts
+     * code points, so that a surrogate pair is not split.
      */
     private static String kept(String prompt) {
         if (prompt == null || prompt.codePointCount(0, prompt.length()) <= KEPT_OF_A_REFUSED_PROMPT) {

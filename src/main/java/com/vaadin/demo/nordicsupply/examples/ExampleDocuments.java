@@ -108,8 +108,8 @@ public class ExampleDocuments {
      * Creates the claim of Ridge Sport & Fritid Oy, Rovaniemi, about a crushed pallet. Page 1 is the email and page 2
      * is the scanned delivery note.
      * <p>
-     * The email page ends below the signature, like an email that a mail client prints to PDF. On a page that is
-     * mostly blank, the model places its source rectangles above the text.
+     * The email page ends below the signature, like an email that a mail client prints to PDF. A full A4 page would
+     * be mostly blank, and on such a page the model places its source rectangles above the text.
      */
     private static ExampleDocument damagedPallet() {
         var email = DocumentPainter.a4(1);

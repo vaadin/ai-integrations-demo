@@ -13,8 +13,7 @@ import org.springframework.util.unit.DataSize;
  * The demo has no login, so the budget identifies a user by the client IP address. A session has no limit of its own,
  * because a user can start a new session at any time. The limits per IP address are sized for an office whose users
  * share one address, not for a single person. Only {@link Instance#tokensPerDay()} stops a user who has many IP
- * addresses, so derive that value from the spending limit of the API key. The default of 400 million tokens is about
- * six thousand AI requests.
+ * addresses, so derive that value from the spending limit of the API key and the price of the model.
  *
  * @param enabled whether the AI features are on. When {@code false}, every AI request is rejected with a message for
  *     the user.
@@ -26,8 +25,8 @@ import org.springframework.util.unit.DataSize;
  *     the slots of the request and counts {@link Instance#tokensPerUnreportedTurn()} tokens for it. Set a value longer
  *     than the longest possible request. With a shorter value, a request that is still running stops counting against
  *     the concurrency limits. The longest request takes (tool calls per request + 1) x 60 seconds x attempts per model
- *     call, because Spring AI ends one model call after 60 seconds. With the values in {@code application.properties}
- *     this is 21 x 60 seconds x 2 = 42 minutes.
+ *     call, because Spring AI ends one model call after 60 seconds. The tool-call limit and the number of retries are
+ *     set in {@code application.properties}. Check this value when you change them.
  * @param address the limits for one client IP address
  * @param instance the limits for the whole application instance
  */
@@ -60,7 +59,7 @@ public record AiBudgetProperties(
      *     so the total can exceed the limit by the tokens of the requests that were still running.
      * @param tokensPerUnreportedTurn the number of tokens that the budget counts for a request that ends without
      *     reported tokens. This is a request that failed, possibly after model calls that cost tokens, or a request
-     *     that passed {@code turnDeadline}. The value is an estimate.
+     *     that passed {@code turnDeadline}. The value is an estimate, and it is high on purpose.
      * @param concurrentTurns the number of AI requests that the instance may run at the same time
      */
     public record Instance(

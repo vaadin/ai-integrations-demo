@@ -36,7 +36,7 @@ public class QueryPanel extends Div {
 
     private static final String PLACEHOLDER = "Ask about orders, shipments, claims or customers";
 
-    /** Grows with the text up to seven rows. Enter sends the question, and Shift+Enter adds a line break. */
+    /** The question field. It grows with the text up to seven rows. Enter sends, Shift+Enter adds a line break. */
     private final TextArea question = new TextArea();
 
     /** The type of the new widget. The user interface calls a grid widget "Table". */

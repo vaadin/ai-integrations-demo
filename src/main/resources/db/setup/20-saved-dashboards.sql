@@ -6,8 +6,8 @@
 -- The queries do not filter by country. The scoped views apply the region of the selected demo user when a query
 -- runs.
 -- state_json contains only the values that differ from the defaults of a widget. A table has a colspan of 2, so
--- that there is room for its columns. A chart has its chart type. A chart without state_json is drawn as a column
--- chart. The dashboard has at most three columns.
+-- that there is room for its columns. A chart has a chart configuration with its chart type. A chart without a
+-- configuration in state_json is drawn as a column chart. The dashboard has at most three columns.
 
 -- The conversation history of each seeded widget, oldest message first. sent_at is a local time on the date of
 -- the dataset, 2026-09-07. The application reads it in the user's time zone, so every user sees the same time of day.

@@ -23,9 +23,9 @@ import com.vaadin.demo.nordicsupply.data.ActivityLog;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
 /**
- * Writes the AI requests of one orchestrator to the activity log. A "turn" is one AI request, from the user's message
- * to the end of the model's response. A view passes its orchestrator hooks through this class, so the view itself
- * needs no logging code:
+ * Writes the AI requests of one orchestrator to the activity log. The code calls an AI request a "turn" (see
+ * {@link com.vaadin.demo.nordicsupply.ai.budget.AiBudget}). A view passes its orchestrator hooks through this class,
+ * so the view itself needs no logging code:
  * <ul>
  * <li>The request listener records the prompt when the request starts.</li>
  * <li>The response listener records how the request ended: the response or the failure, the finish reason and the
@@ -36,8 +36,10 @@ import com.vaadin.demo.nordicsupply.domain.ActivityView;
  * listeners for a prompt that the interceptor rejects.</li>
  * </ul>
  * Only one request runs at a time, because the orchestrator ignores a prompt while another request is in progress.
- * The request listener runs on the UI thread. At the end of a request, the orchestrator calls the controller and the
- * response listener in a {@code UI.access} task, which can run on another thread.
+ * The request listener runs on the Vaadin request thread. At the end of a request, the orchestrator runs one
+ * {@code UI.access} task with the session locked. The task first calls the {@code onResponse} method of the
+ * controller, which calls the change listener, and then the response listener. When the UI is already detached, the
+ * orchestrator calls only the response listener, without the session lock.
  */
 public class TurnLog {
 
@@ -119,7 +121,8 @@ public class TurnLog {
      * interceptor runs {@code rules}. When they reject the prompt, it records the first 500 characters of the prompt
      * and the rejection message that the chat shows.
      * <p>
-     * A rejection that the rules postpone is not recorded. The demo's rules always decide immediately.
+     * The interceptor event also allows the rules to postpone their decision. A rejection that comes after
+     * {@code rules} has returned is not recorded. The demo's rules always decide immediately.
      */
     public RequestInterceptor refusing(RequestInterceptor rules) {
         return event -> {

@@ -19,8 +19,8 @@ import org.apache.pdfbox.text.TextPosition;
  * The text of a PDF's pages with the position of each character. {@link AttachmentViewer} uses it to outline a
  * snippet exactly where the text is on the page.
  * <p>
- * Vaadin's form filler reports the source of a value as a text snippet and a rectangle. The model estimates the
- * rectangle from the page image. On a page with small text, the estimate is often one line off. The snippet is the
+ * Vaadin's form filler reports the source of a value as a text snippet and a rectangle. The model only estimates the
+ * rectangle. On a page with small text, the estimate is often one line off. The snippet is the
  * text that the model read, so this class searches for the snippet and returns the position of the text. The estimate
  * only selects an occurrence when the text occurs several times. All rectangles are in fractions of the page size,
  * like the rectangles from the model.

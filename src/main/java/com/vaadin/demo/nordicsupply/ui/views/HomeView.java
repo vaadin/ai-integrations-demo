@@ -30,7 +30,7 @@ import com.vaadin.demo.nordicsupply.ui.MainLayout;
  * source code and to Vaadin Start. The page has no readme of its own, because it is the introduction to the demo.
  * <p>
  * The greeting uses the time of day in the time zone of the user's browser. The date below it comes from
- * {@link DemoClock}, which always returns the last day of the dataset.
+ * {@link DemoClock}, which always returns the date of the bundled dataset.
  */
 @Route("")
 @PageTitle("Home")

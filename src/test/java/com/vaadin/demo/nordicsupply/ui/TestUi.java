@@ -22,7 +22,7 @@ import com.vaadin.flow.server.VaadinSession;
 /**
  * Creates a {@link UI} with a Vaadin session for tests, for example for tests that run an {@code AiOrchestrator}.
  * The test thread holds the session lock. The mocked service runs every {@code ui.access} command immediately on the
- * calling thread.
+ * calling thread and does not wait for the session lock. A scripted model must therefore respond on the test thread.
  * <p>
  * A test must keep the UI in a field. Vaadin holds the current UI only through a weak reference, so a garbage
  * collection could otherwise clear it during the test.

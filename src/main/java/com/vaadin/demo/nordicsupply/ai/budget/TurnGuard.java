@@ -28,8 +28,10 @@ import org.springframework.util.unit.DataSize;
  * budget records its own rejections and all turns.
  * <p>
  * One guard serves one orchestrator. It tracks a single turn, because an orchestrator runs one request at a time. Both
- * {@code admit} methods run on the Vaadin request thread, where the client IP address is available. The response
- * listener runs on the thread on which the provider delivers the response.
+ * {@code admit} methods and {@link #refusal} must run on the Vaadin request thread, where the client IP address is
+ * available. The orchestrator calls the response listener in a {@code UI.access} task with the session locked, after
+ * the {@code onResponse} method of its controller. When the UI is already detached, the orchestrator still calls the
+ * listener, but without the session lock.
  */
 public final class TurnGuard {
 
@@ -67,7 +69,8 @@ public final class TurnGuard {
 
     /**
      * Formats the file size limit for messages to the user. Uses megabytes when the limit is a whole number of
-     * megabytes, otherwise kilobytes, otherwise bytes. This way the value is never rounded.
+     * megabytes, otherwise kilobytes when it is a whole number of kilobytes, otherwise bytes. The value is therefore
+     * never rounded.
      *
      * @return the limit with its unit, such as "10 MB" or "300 KB"
      */
@@ -84,9 +87,9 @@ public final class TurnGuard {
 
     /**
      * The request interceptor for {@code AiOrchestrator.Builder.withRequestInterceptor}. Rejects a question that is
-     * longer than {@code maxQuestionLength} or that the budget rejects. The chat then shows the reason as the response,
-     * and nothing is sent to the model. Otherwise stores the allowed turn until the listener from {@link #closing}
-     * closes it.
+     * longer than {@code maxQuestionLength} or that the budget rejects. The chat then shows the reason in place of a
+     * response, and nothing is sent to the model. Stores the turn of an allowed question until the listener from
+     * {@link #closing} closes it.
      */
     public void admit(RequestInterceptor.RequestInterceptEvent event) {
         var request = request(event.getUserMessage(), event.getAttachments());
@@ -144,7 +147,7 @@ public final class TurnGuard {
      * Checks an uploaded or pasted message before the view creates a prompt for it. Rejects a file that is larger than
      * {@code maxFileSize}. The browser checks the size too, but a request that does not come from the browser skips
      * that check. Rejects a {@code text/plain} message that has more than {@code maxTextLength} characters. The guard
-     * does not limit the content of other file types.
+     * does not check the content of other file types. For those, only the file size and the model's own limits apply.
      * <p>
      * Records a rejection in the usage log with the name and size of the file. The prompt is {@code null}, because none
      * exists yet.

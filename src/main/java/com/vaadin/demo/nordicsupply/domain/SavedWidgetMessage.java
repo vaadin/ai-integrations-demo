@@ -17,8 +17,9 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /**
- * One message in the chat of a seeded widget. The role is a {@code ChatMessage.Role} of Vaadin's AI components, so
- * the messages can be passed to an orchestrator as conversation history. The application only reads these rows.
+ * One message in the chat of a seeded widget. The role is a {@code ChatMessage.Role} of Vaadin's AI components.
+ * {@code SavedDashboards} converts the rows to {@code ChatMessage} objects, and the Dashboard view passes them to the
+ * orchestrator of the widget as conversation history. The application only reads these rows.
  */
 @Entity
 @Table(name = "saved_widget_messages")

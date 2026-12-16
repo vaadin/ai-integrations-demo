@@ -77,8 +77,3 @@ A test method name says the behaviour in plain words, for example `rejectsFileOv
 with articles such as `aFileOverTheCapIsRefused`. A test has no comment. The exception is a setup or an expected value that
 a reader cannot understand from the name and the body, and then one sentence is enough. A test class has no class
 comment.
-
-### Out of scope
-
-Text that the application shows to users and prompts that it sends to the model are behaviour, and tests check them.
-Do not change them as part of a comment clean-up.

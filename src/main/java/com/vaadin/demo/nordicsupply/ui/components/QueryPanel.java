@@ -19,24 +19,27 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.demo.nordicsupply.domain.WidgetType;
 
 /**
- * The "ask a question" panel of Dashboard: a prompt bar with an arrow, a "Render as" toggle between chart and table
- * under it, suggested questions, and the privacy footnote. A suggestion only fills in the question: the user reads
- * it, may change it, and sends it, since every question sent is a paid model call. The dashboard view keeps it sticky
- * at the bottom and centers it vertically while there are no widgets.
+ * The panel of the Dashboard view where the user asks a question to create a widget. It has buttons with suggested
+ * questions, a text area with a chart or table selection and a send button, and a footnote about data privacy.
+ * <p>
+ * The panel does not call the model. It passes the question and the selected widget type to the {@code onAsk}
+ * callback. The Dashboard view then creates an {@link InsightWidget} and sends the question through the widget's
+ * orchestrator.
+ * <p>
+ * A click on a suggestion only fills in the question. The user must still send it, because every question is a paid
+ * model request.
  */
 public class QueryPanel extends Div {
 
-    /** What the panel promises about the data: the model is shown the schema, never the rows. */
+    /** The privacy footnote. The model receives the database schema but never rows. */
     public static final String FOOTNOTE = "Schema-only queries · No data leaves your network";
-    /**
-     * Prompt placeholder.
-     */
+
     private static final String PLACEHOLDER = "Ask about orders, shipments, claims or customers";
 
-    /** Grows with the question up to a few lines; Enter sends, Shift+Enter starts a new line. */
+    /** Grows with the text up to seven rows. Enter sends the question, and Shift+Enter adds a line break. */
     private final TextArea question = new TextArea();
 
-    /** What a question asks for: a widget of either kind, a chart or, in the analyst's word, a table. */
+    /** The type of the new widget. The user interface calls a grid widget "Table". */
     private final RadioButtonGroup<WidgetType> type = new RadioButtonGroup<>();
 
     private final Div suggestionButtons = new Div();
@@ -45,10 +48,10 @@ public class QueryPanel extends Div {
     private final BiConsumer<String, WidgetType> onAsk;
 
     /**
-     * @param chips the suggested questions per kind of request; a kind without an entry shows none
-     * @param maxQuestionLength the longest question the field takes, the budget's cap; the field says so under itself
-     *     when a question is over it, and keeps the text for the user to shorten
-     * @param onAsk receives the question and the kind the user chose
+     * @param chips the suggested questions for each widget type. A type without an entry shows no suggestions.
+     * @param maxQuestionLength the maximum length of a question, from the AI budget settings. A longer question stays
+     *     in the field, and the field shows an error message.
+     * @param onAsk receives the question and the selected widget type
      */
     public QueryPanel(
             Map<WidgetType, List<String>> chips, int maxQuestionLength, BiConsumer<String, WidgetType> onAsk) {
@@ -66,8 +69,9 @@ public class QueryPanel extends Div {
         send.setAriaLabel("Ask");
         send.setEnabled(false);
         send.addThemeVariants(ButtonVariant.SMALL);
-        // Enter sends; a shortcut matches the key without modifiers, so Shift+Enter stays a line break in the field.
-        // The field's value is flushed to the server before the shortcut runs, so nothing typed is lost.
+        // Enter sends the question. The shortcut matches only Enter without modifier keys, so Shift+Enter still adds
+        // a line break. The client sends the field's value to the server before the shortcut runs, so no typed text
+        // is lost.
         Shortcuts.addShortcutListener(question, () -> submit(question.getValue()), Key.ENTER)
                 .listenOn(question)
                 .resetFocusOnActiveElement();
@@ -83,14 +87,15 @@ public class QueryPanel extends Div {
         });
         question.setAutofocus(true);
 
-        // a chart is the default: it is what a question about "by week" or "by carrier" is usually after
+        // Chart is the default, because a question about "by week" or "by carrier" usually asks for a chart.
         type.setAriaLabel("Render resulting widget as");
         type.setItems(WidgetType.CHART, WidgetType.GRID);
         type.setItemLabelGenerator(kind -> kind == WidgetType.CHART ? "Chart" : "Table");
         type.setValue(WidgetType.CHART);
         type.addClassName("prompt-type");
         type.setTooltipText("Resulting widget type");
-        // the group is an Aura surface, as fields are, for its segments' pill to take the fields' colour
+        // The aura-surface class makes the group an Aura surface, as fields are. segmented.css uses the surface
+        // colour as the background of the segments.
         type.addClassNames("segmented", "aura-surface");
         type.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
         type.addThemeName("small");
@@ -122,7 +127,7 @@ public class QueryPanel extends Div {
         }
     }
 
-    /** Puts a suggestion in the field, in place of what it held, with the cursor after it, ready to send or change. */
+    /** Replaces the text of the question field with a suggestion and focuses the field. Nothing is sent. */
     private void suggest(String chip) {
         question.setValue(chip);
         question.focus();
@@ -130,8 +135,8 @@ public class QueryPanel extends Div {
 
     private void submit(String value) {
         var text = value == null ? "" : value.trim();
-        // the field checks its own length on the server, whatever the client let through; a value over the cap
-        // stays in it, marked invalid with the message
+        // The field validates the maximum length on the server too, so a modified client cannot skip the check. A
+        // question over the limit stays in the field, which is invalid and shows the error message.
         if (text.isEmpty() || question.isInvalid()) {
             question.focus();
             return;

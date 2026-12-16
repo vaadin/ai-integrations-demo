@@ -1,7 +1,7 @@
 # Build output
 target/
 
-# Vaadin's generated frontend; package.json and the lock file are committed
+# Frontend files that Vaadin generates
 node_modules/
 src/main/frontend/generated/
 src/main/bundles/

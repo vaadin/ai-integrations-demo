@@ -1,9 +1,10 @@
-/* a row of the Activity Log opens its details below it on a click */
+/* A click on a row of the Activity Log opens the details below the row. */
 .page.activity-log vaadin-grid::part(body-cell) {
   cursor: pointer;
 }
 
-/* the details: each label beside its text, labelled as the grid's headers are, the texts whole and as written */
+/* The details of a row. Each label is next to its text and has the same style as the grid's headers. The texts are
+   shown in full, with their line breaks. */
 .activity-details {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -26,7 +27,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* the AI's proposal or answer: a query, or the values it filled in, kept as written and wrapped where it is long */
+  /* The AI's proposal or answer, for example a query or the values of a form. Long lines wrap. */
   pre {
     margin: 0;
     white-space: pre-wrap;

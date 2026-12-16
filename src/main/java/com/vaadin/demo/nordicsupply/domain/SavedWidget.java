@@ -16,11 +16,14 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /**
- * A widget of a seeded dashboard, the one every visit starts from: its title and description, its kind, the
- * query it runs, the state it is restored from (its size and, for a chart, its queries and its look; none for the
- * default), its place on the dashboard, and the chat that made it. The dataset seeds Test User's two widgets and a
- * set-up script two for each account manager. The application only reads them: what a visitor saves stays with the
- * visitor's session.
+ * A widget of a seeded dashboard. Every session starts with the seeded dashboard of each demo user. A widget has a
+ * title, a description, a type, its SQL query, its position on the dashboard and the messages of the chat that
+ * created it. {@code stateJson} holds the settings that differ from the widget's defaults, for example the width or
+ * the chart type.
+ * <p>
+ * The bundled dataset contains the first two widgets of Test User. The set-up script
+ * {@code db/setup/20-saved-dashboards.sql} adds the other widgets and all chat messages. The application only reads
+ * these rows. A dashboard that a user saves is kept in the user's session.
  */
 @Entity
 @Table(name = "saved_widgets")
@@ -54,7 +57,6 @@ public class SavedWidget {
     @Column(name = "position")
     private Integer position;
 
-    /** The chat, oldest first. */
     @OneToMany(mappedBy = "widget")
     @OrderBy("position")
     private List<SavedWidgetMessage> messages;
@@ -93,7 +95,7 @@ public class SavedWidget {
         return position;
     }
 
-    /** The chat, oldest first. */
+    /** Returns the messages of the widget's chat, oldest first. */
     public List<SavedWidgetMessage> getMessages() {
         return Collections.unmodifiableList(messages);
     }

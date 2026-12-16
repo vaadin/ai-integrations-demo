@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** The contact queries against the dataset as generated. */
+/** Runs the contact queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class CustomerContactRepositoryTest {
 
@@ -15,7 +15,7 @@ class CustomerContactRepositoryTest {
     private CustomerContactRepository contacts;
 
     @Test
-    void aCustomersContactsAreItsOwnThePrimaryOneFirst() {
+    void returnsContactsOfCustomerPrimaryFirst() {
         assertThat(contacts.optionsOf(1))
                 .extracting(
                         CustomerContactRepository.Option::name,

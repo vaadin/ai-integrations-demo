@@ -4,5 +4,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.vaadin.demo.nordicsupply.domain.Claim;
 
-/** Customer claims. */
+/** Stores customer claims. */
 public interface ClaimRepository extends JpaRepository<Claim, Integer> {}

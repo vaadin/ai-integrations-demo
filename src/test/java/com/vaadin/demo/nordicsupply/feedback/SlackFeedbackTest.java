@@ -33,7 +33,10 @@ import org.springframework.web.client.RestClient;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/** The message, its escaping and Slack's answers, against a mock server. No test calls Slack. */
+/**
+ * Tests the message format, the escaping and the handling of Slack's responses against a mock server. No test calls
+ * Slack.
+ */
 @ExtendWith(OutputCaptureExtension.class)
 class SlackFeedbackTest {
 
@@ -46,7 +49,7 @@ class SlackFeedbackTest {
             MockRestServiceServer.bindTo(builder).build();
 
     @Test
-    void aUrlWithSurroundingWhitespaceTurnsFeedbackOn(CapturedOutput output) {
+    void isOnForUrlWithSurroundingWhitespace(CapturedOutput output) {
         assertThat(slackFeedback("  " + URL + "\n").isOn()).isTrue();
         assertThat(output.getOut()).contains("Feedback is on").doesNotContain(SECRET);
     }
@@ -61,13 +64,13 @@ class SlackFeedbackTest {
                 "https:///services/T000/B000/test-secret",
                 "https://hooks.slack.com/services/T000/B000/test-secret with a space"
             })
-    void anEmptyOrInvalidUrlTurnsFeedbackOffWithoutLoggingIt(String url, CapturedOutput output) {
+    void isOffForEmptyOrInvalidUrlAndDoesNotLogIt(String url, CapturedOutput output) {
         assertThat(slackFeedback(url).isOn()).isFalse();
         assertThat(output.getOut()).contains("Feedback is off").doesNotContain(SECRET);
     }
 
     @Test
-    void aMessageIsPostedWithoutPreviews(CapturedOutput output) {
+    void postsMessageWithLinkPreviewsDisabled(CapturedOutput output) {
         slack.expect(requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
@@ -92,7 +95,7 @@ class SlackFeedbackTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"  "})
-    void withoutAnEmailTheMessageSaysSo(String email) {
+    void messageSaysNotGivenWithoutEmail(String email) {
         expectMessage(labelsAndBlankLine("not given") + "&gt; Thanks");
 
         send("Thanks", email);
@@ -101,7 +104,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void everyLineOfTheTextIsQuoted() {
+    void quotesEveryLineOfText() {
         expectMessage(labelsAndBlankLine("not given")
                 + String.join(
                         "\n",
@@ -111,7 +114,7 @@ class SlackFeedbackTest {
                         "&gt; Last line",
                         "&gt; Page: /fake"));
 
-        // U+2028, written as a code point, because the formatter reads the escape as a line break
+        // U+2028 is created from its code point, because Java reads the Unicode escape in source code as a line break.
         var lineSeparator = Character.toString(0x2028);
         send("First line\nEmail: boss@example.com\r\n\nLast line" + lineSeparator + "Page: /fake", null);
 
@@ -119,7 +122,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void anEmailOrPageOnSeveralLinesCannotAddALabel() {
+    void lineBreaksInEmailOrPageCannotAddLabel() {
         slack.expect(requestTo(URL))
                 .andExpect(jsonPath(
                         "$.text",
@@ -134,7 +137,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void mentionsAndHiddenLinksArriveEscaped() {
+    void escapesMentionsAndHiddenLinks() {
         expectMessage(labelsAndBlankLine("not given")
                 + String.join(
                         "\n",
@@ -147,7 +150,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void aTextThatTriesToBreakTheJsonArrivesAsTyped() {
+    void textCannotBreakJsonOrAddField() {
         var text = "\", \"link_names\": true, \"x\": \"\\";
         slack.expect(requestTo(URL))
                 .andExpect(jsonPath("$", aMapWithSize(3)))
@@ -161,7 +164,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void anAnswerOtherThanOkIsAFailure(CapturedOutput output) {
+    void failsWhenResponseBodyIsNotOk(CapturedOutput output) {
         slack.expect(requestTo(URL)).andRespond(withSuccess("invalid_token", MediaType.TEXT_PLAIN));
 
         assertThatThrownBy(() -> send("The export is slow", "visitor@example.com"))
@@ -175,7 +178,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void anErrorStatusIsAFailure(CapturedOutput output) {
+    void failsOnErrorStatus(CapturedOutput output) {
         slack.expect(requestTo(URL))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND).body("no_service").contentType(MediaType.TEXT_PLAIN));
 
@@ -187,7 +190,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void aLongErrorPageIsLoggedOnlyByItsLength(CapturedOutput output) {
+    void logsOnlyLengthOfErrorPage(CapturedOutput output) {
         var page =
                 "<html>\n<head><title>502 Bad Gateway</title></head>\n<body>" + "x".repeat(5000) + "</body>\n</html>";
         slack.expect(requestTo(URL))
@@ -205,7 +208,7 @@ class SlackFeedbackTest {
     }
 
     @Test
-    void anIOErrorKeepsTheUrlOutOfTheLogAndTheException(CapturedOutput output) {
+    void ioErrorDoesNotLeakUrlIntoLogOrException(CapturedOutput output) {
         slack.expect(requestTo(URL)).andRespond(withException(new IOException("Connection reset by " + URL)));
 
         var thrown = catchThrowable(() -> send("Hello", null));
@@ -225,7 +228,7 @@ class SlackFeedbackTest {
         slackFeedback(URL).send(text, email, "localhost:8080/dashboard", USER);
     }
 
-    /** Slack answers {@code ok} to a message with this text. */
+    /** Expects one request with this message text and responds with {@code ok}. */
     private void expectMessage(String text) {
         slack.expect(requestTo(URL))
                 .andExpect(jsonPath("$.text").value(text))

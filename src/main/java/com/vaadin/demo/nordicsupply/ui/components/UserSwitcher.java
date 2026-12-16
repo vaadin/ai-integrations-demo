@@ -17,11 +17,14 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 
 /**
- * The rail's user entry: a button with the signed-in employee's initials and name, and a popover above it that lists
- * the employees the demo can sign in as, each with the region they are responsible for. Choosing one signs the
- * session in as them, and every tab of the session reloads its page, so every view starts over as that user. The
- * popover is not a child of the rail: Flow adds it to the page, so a rail that folds away on a small window cannot
- * hide it while it is open and holding the page. It closes when the view changes, as the rail does on a small window.
+ * The user switcher in the navigation drawer. The demo has no login. The button shows the name and the initials of
+ * the selected demo user, and its popover lists all demo users with their regions.
+ * <p>
+ * Selecting a user changes the user of the whole session. Every browser tab of the session then reloads its page, so
+ * that each view is created again for the new user.
+ * <p>
+ * The popover is modal, and it is not a child of the drawer. Flow adds it to the UI, so the drawer cannot hide the
+ * open popover when it closes on a small screen. The popover closes on navigation.
  */
 public class UserSwitcher extends Button implements AfterNavigationObserver {
 
@@ -52,7 +55,8 @@ public class UserSwitcher extends Button implements AfterNavigationObserver {
         popover.setAriaLabel("Switch user");
         popover.setPosition(PopoverPosition.TOP_START);
 
-        // a switch, in this tab or another of the session, reloads the page: every view starts over as the new user
+        // The effect runs when the selected user changes, in this tab or in another tab of the session. It reloads
+        // the page, so that every view is created again for the new user.
         Signal.effect(this, context -> {
             currentUser.signal().get();
             if (!context.isInitialRun()) {
@@ -61,13 +65,13 @@ public class UserSwitcher extends Button implements AfterNavigationObserver {
         });
     }
 
-    /** Closes a list still open from the view before. */
+    /** Closes the popover when it is still open after a navigation. */
     @Override
     public void afterNavigation(AfterNavigationEvent event) {
         popover.close();
     }
 
-    /** One employee in the list: the initials, the name, and the region under it. */
+    /** Creates the list item for a demo user: the avatar with the initials, the name and the region. */
     private static Div item(SignedInUser user) {
         var name = new Div(user.name());
         name.addClassName("name");

@@ -68,7 +68,7 @@ public class FeedbackDialog extends Dialog {
         addClassName("feedback");
         setHeaderTitle("Give Feedback");
         setWidth("32rem");
-        // a fixed height, so that the dialog and its buttons stay put while the text grows
+        // a fixed height, so that the dialog and its buttons do not move while the text grows
         setHeight("36rem");
 
         var intro = new Paragraph(
@@ -137,7 +137,7 @@ public class FeedbackDialog extends Dialog {
         return text.length() == MAX_FEEDBACK_LENGTH ? counter + ". More text is not added." : counter;
     }
 
-    /** The host of the request without the scheme, and the route of the shown view. */
+    /** Returns the host of the current request, without the scheme, followed by the route of the current view. */
     private static String currentPage() {
         var route = "/" + UI.getCurrent().getActiveViewLocation().getPath();
         var request = VaadinServletRequest.getCurrent();
@@ -229,7 +229,7 @@ public class FeedbackDialog extends Dialog {
     private void showOutcome(boolean sent) {
         setSending(false);
         if (!sent) {
-            // other words for a repeated failure, because the same line again looks as if nothing happened
+            // a repeated failure gets another text, because the same text again looks as if nothing happened
             showErrorWithIssueLink(
                     lastSendFailed
                             ? "Your feedback still could not be sent. Try again later, or"

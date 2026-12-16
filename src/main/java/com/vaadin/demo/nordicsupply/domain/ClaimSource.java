@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** How the complaint reached the order desk. */
+/** The channel through which a claim arrived. */
 public enum ClaimSource {
     EMAIL,
     PORTAL,

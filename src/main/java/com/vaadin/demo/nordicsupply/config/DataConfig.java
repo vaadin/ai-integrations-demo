@@ -25,37 +25,54 @@ import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
 /**
- * The application's connection to the in-memory H2 database, and the load that fills it at start-up: the dataset's
- * schema script, its CSV files through H2's {@code CSVREAD} from the classpath, then the application's own
- * set-up scripts under {@code db/setup}, in file-name order, and last the scoped views, one schema per region and per
- * country from one script with the scope's countries filled in. The database lives only as long as the JVM, so every
- * start rebuilds it and nothing is ever migrated: a change to what the application adds is a change to those
- * scripts. The load happens inside the data source's factory method so that every bean that depends on the data
- * source finds the data already there.
+ * Creates the application's data source for the in-memory H2 database and fills the database at start-up. The load
+ * runs these steps in order:
+ * <ol>
+ * <li>The schema script of the bundled dataset.</li>
+ * <li>The loader script of the bundled dataset. It reads the CSV files from the classpath with H2's
+ * {@code CSVREAD}.</li>
+ * <li>The application's own set-up scripts in {@code db/setup}, in file-name order.</li>
+ * <li>{@code db/scoped-views.sql}, once per region and once per country. Each run creates one schema of views that
+ * are filtered by the countries of that scope.</li>
+ * </ol>
+ * The database exists only while the JVM runs. Every start builds it again, so there are no migrations. To change
+ * what the application adds to the dataset, change these scripts.
+ * <p>
+ * The load runs inside the factory method of the data source. Every bean that depends on the data source therefore
+ * gets a database that is already filled.
  */
 @Configuration
 public class DataConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(DataConfig.class);
 
-    /** The in-memory database, without connection options; the model's connections open it too. */
+    /** JDBC URL of the in-memory database without connection options. {@link ScopedConnections} uses it too. */
     static final String DATABASE = "jdbc:h2:mem:aicases";
 
-    /** The application's connection; {@code DB_CLOSE_DELAY=-1} keeps the database alive between connections. */
+    /**
+     * JDBC URL of the application's connection. {@code DB_CLOSE_DELAY=-1} keeps the database in memory while no
+     * connection is open.
+     */
     private static final String URL = DATABASE + ";DB_CLOSE_DELAY=-1";
 
-    /** Enough connections for one demo session. */
+    /** A small connection pool is enough for the demo. */
     private static final int POOL_SIZE = 8;
 
-    /** The loader script names the CSV files at this classpath root; the application keeps them in the dataset. */
+    /**
+     * The classpath root that the loader script uses for the CSV files. The load replaces it with {@link #CSV_ROOT},
+     * where the application keeps the files.
+     */
     private static final String LOADER_CSV_ROOT = "classpath:/data/";
 
     private static final String CSV_ROOT = "classpath:/data/nordic_supply/csv/";
 
-    /** The application's own scripts, run after the dataset in file-name order. */
+    /** The application's own scripts. They run after the dataset is loaded, in file-name order. */
     private static final String SETUP_SCRIPTS = "classpath:db/setup/*.sql";
 
-    /** The scoped views and their account, run once per region and per country with the placeholders filled in. */
+    /**
+     * The script that creates the filtered views and their database account. It runs once per region and once per
+     * country, with its placeholders replaced.
+     */
     private static final String SCOPED_VIEWS = "db/scoped-views.sql";
 
     @Bean
@@ -74,7 +91,10 @@ public class DataConfig {
         return ds;
     }
 
-    /** The views script for one scope: its schema, its account and its countries as SQL literals. */
+    /**
+     * Returns the views script for one scope. Replaces the placeholders with the scope's schema, its database account
+     * and its countries as SQL string literals.
+     */
     private static String scopedViews(String template, Scope scope) {
         var countries = scope.countries().stream().map(c -> "'" + c + "'").collect(Collectors.joining(", "));
         return template.replace("${schema}", ScopedConnections.schemaFor(scope))

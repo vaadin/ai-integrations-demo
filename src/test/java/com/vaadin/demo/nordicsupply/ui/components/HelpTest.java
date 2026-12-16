@@ -15,10 +15,9 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.session.ShownReadmes;
 
-/** Help opens a view's readme on the view's first visit in a session, and again when pressed. */
 class HelpTest {
 
-    /** A view with a readme, as the list views are. */
+    /** A view with a readme. */
     private static class ReadmeView extends Div implements HasReadme {
 
         private final String readme;
@@ -33,7 +32,7 @@ class HelpTest {
         }
     }
 
-    /** A view whose readme points at the documentation of its components. */
+    /** A view with a readme and a documentation link. */
     private static class DocumentedView extends ReadmeView {
 
         DocumentedView() {
@@ -82,21 +81,21 @@ class HelpTest {
     private final ShownReadmes session = new ShownReadmes();
     private final ReadmePopover popover = new ReadmePopover();
 
-    /** Held here: the current UI is kept only weakly, so a garbage collection would otherwise clear it mid-test. */
+    /** Flow keeps the current UI only as a weak reference. This field keeps the UI alive during a test. */
     private final UI ui = new UI();
 
     @BeforeEach
-    void aUi() {
+    void setCurrentUi() {
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void aViewsReadmeOpensByItselfOnItsFirstVisitUnderTheViewsTitle() {
+    void opensReadmeOnFirstVisit() {
         var help = help(session, popover);
         var view = new ReadmeView("Orders");
 
@@ -109,7 +108,7 @@ class HelpTest {
     }
 
     @Test
-    void aViewsDocumentationLinksAreShownWithItsReadme() {
+    void showsDocumentationLinksWithReadme() {
         var help = help(session, popover);
 
         help.follow(new DocumentedView(), "Dashboard");
@@ -122,9 +121,9 @@ class HelpTest {
                 .containsExactly("https://vaadin.com/docs/grid");
     }
 
-    /** On a later visit the readme is not opened but set, links included, for Help to open. */
+    /** The popover still gets the readme and the links, so that a click on Help can open it. */
     @Test
-    void aLaterVisitSetsTheReadmeAndItsLinksForHelpToOpen() {
+    void setsReadmeWithoutOpeningItOnLaterVisit() {
         var help = help(session, new ReadmePopover());
         help.follow(new DocumentedView(), "Dashboard");
 
@@ -137,7 +136,7 @@ class HelpTest {
     }
 
     @Test
-    void thePopoverIsAnchoredToTheHelpButtonButLivesOnThePage() {
+    void addsPopoverToUiNotToButton() {
         var help = help(session, popover);
 
         ui.add(help);
@@ -148,7 +147,7 @@ class HelpTest {
     }
 
     @Test
-    void reloadingThePageRestoresTheClassButDoesNotReopenTheReadmeInTheSameSession() {
+    void pageReloadSetsFirstVisitClassButDoesNotReopenReadme() {
         var firstTab = help(session, new ReadmePopover());
         firstTab.follow(new ReadmeView("Orders"), "Orders");
 
@@ -162,7 +161,7 @@ class HelpTest {
     }
 
     @Test
-    void eachViewsReadmeOpensOnItsOwnFirstVisit() {
+    void opensReadmeOfEachViewOnFirstVisit() {
         var help = help(session, popover);
         help.follow(new ReadmeView("Orders"), "Orders");
         popover.close();
@@ -173,7 +172,7 @@ class HelpTest {
     }
 
     @Test
-    void eachSectionOnlyReadmeOpensOnItsOwnFirstVisit() {
+    void opensSectionOnlyReadmeOfEachViewOnFirstVisit() {
         var help = help(session, popover);
         help.follow(new ClaimsView(), "Claims");
         popover.close();
@@ -185,7 +184,7 @@ class HelpTest {
     }
 
     @Test
-    void theButtonTargetsTheCurrentViewsReadmeAfterItsFirstVisit() {
+    void keepsButtonAsPopoverTargetOnLaterVisit() {
         var help = help(session, popover);
         help.follow(new ReadmeView("Orders"), "Orders");
         popover.close();
@@ -199,7 +198,7 @@ class HelpTest {
     }
 
     @Test
-    void aViewWithoutAReadmeOpensNothingAndHidesHelp() {
+    void hidesHelpForViewWithoutReadme() {
         var help = help(session, popover);
         var view = new Div();
 
@@ -211,7 +210,7 @@ class HelpTest {
     }
 
     @Test
-    void aViewWithoutAReadmeOnlyHasTheClassOnItsFirstVisit() {
+    void setsFirstVisitClassOnlyOnceForViewWithoutReadme() {
         var help = help(session, popover);
         help.follow(new Div(), "Home");
         var laterVisit = new Div();
@@ -222,7 +221,7 @@ class HelpTest {
     }
 
     @Test
-    void helpReturnsWithTheNextViewThatHasAReadme() {
+    void showsHelpAgainForNextViewWithReadme() {
         var help = help(session, popover);
         help.follow(new Div(), "Home");
 
@@ -232,7 +231,7 @@ class HelpTest {
     }
 
     @Test
-    void aReadmeStillOpenClosesWhenTheViewChanges() {
+    void closesOpenReadmeOnNavigation() {
         var help = help(session, popover);
         help.follow(new ReadmeView("Orders"), "Orders");
 

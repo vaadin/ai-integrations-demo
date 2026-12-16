@@ -11,8 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * An item of the catalogue. Its price is not a column here: the price in force on the dataset's day is read from
- * {@link ProductCurrentPrice}.
+ * A product of the catalogue. The table has no price column. {@link ProductCurrentPrice} provides the price that is
+ * valid on the dataset's date.
  */
 @Entity
 @Table(name = "products")

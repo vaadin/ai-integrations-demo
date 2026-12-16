@@ -25,8 +25,8 @@
   }
 }
 
-/* Register a custom property so that sibling-index() works in Chromium as expected.
-Without it, all children compute to the same index (even though the inspector shows a different number for each row) */
+/* Register a custom property so that sibling-index() works in Chromium as expected. Without it, all children compute
+   to the same index, even though the inspector shows a different number for each row. */
 @property --sibling-index {
   syntax: "<number>";
   inherits: true;

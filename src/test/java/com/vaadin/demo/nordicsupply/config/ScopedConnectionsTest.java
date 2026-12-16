@@ -19,15 +19,15 @@ import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
 /**
- * What each region's connection, and each country's for the country filter, can read: its own countries, through its
- * own schema of views and nothing else.
+ * Checks what the connection of each region and of each country can read: the rows of its own countries, through its
+ * own schema of views, and nothing else.
  */
 @SpringBootTest
 class ScopedConnectionsTest {
 
     private static final String COUNTRIES = "SELECT DISTINCT country FROM customers";
 
-    /** The views of tables without customers in them, which every region reads in full. */
+    /** The views of tables without customer data. Every scope reads all their rows. */
     private static final Set<String> CATALOGUE = Set.of(
             "WAREHOUSES",
             "CATEGORIES",
@@ -40,7 +40,10 @@ class ScopedConnectionsTest {
             "PRODUCT_CURRENT_PRICES",
             "STAFF");
 
-    /** Every other view's rows hang off a row of another: the view, its reference, the view it points at. */
+    /**
+     * All other views except {@code customers}. An entry has the view, its foreign key column and the parent view that
+     * the foreign key refers to.
+     */
     private static final List<List<String>> OWNERSHIP = List.of(
             List.of("delivery_addresses", "customer_id", "customers"),
             List.of("orders", "customer_id", "customers"),
@@ -65,9 +68,9 @@ class ScopedConnectionsTest {
     @Autowired
     private DataSource dataSource;
 
-    /** The aliases a model writes for a chart's columns are names on every connection, not keywords. */
+    /** A model often writes these words as column aliases for a chart. H2 treats them as keywords by default. */
     @Test
-    void aModelsAliasesThatH2ReadsAsKeywordsAreNames() {
+    void allowsH2KeywordsAsColumnAliases() {
         for (var scope : Scopes.all()) {
             assertThat(connections
                             .templateFor(scope)
@@ -78,9 +81,9 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** The countries the lists filter by are the ones the database scopes by: the two lists cannot drift apart. */
+    /** The views are created from {@code Scope.countries()}, so the database filters by the countries of the scope. */
     @Test
-    void aRegionOrACountrySeesTheCountriesItsScopeNames() {
+    void scopeReadsCustomersOfItsCountriesOnly() {
         for (var scope : Scopes.all()) {
             assertThat(connections.templateFor(scope).queryForList(COUNTRIES, String.class))
                     .as(scope.key())
@@ -88,15 +91,18 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** Every customer's rows belong to exactly one of the three regions, and the catalogue to all of them. */
+    /**
+     * Every row with customer data belongs to exactly one of the three regions. Every region reads all rows of the
+     * catalogue views.
+     */
     @Test
-    void theRegionsSplitEveryViewWithCustomersAndShareTheCatalogue() {
+    void regionsPartitionCustomerRowsAndShareCatalogueViews() {
         var admin = new JdbcTemplate(dataSource);
         var views = admin.queryForList(
                 "SELECT table_name FROM information_schema.views WHERE table_schema = ?",
                 String.class,
                 ScopedConnections.schemaFor(Scopes.FI_EE).toUpperCase());
-        // the catalogue, the customers, and every view whose rows hang off them
+        // the catalogue views, the customers view, and the views in OWNERSHIP
         assertThat(views).hasSize(CATALOGUE.size() + 1 + OWNERSHIP.size());
         for (var view : views) {
             var all = admin.queryForObject("SELECT COUNT(*) FROM public." + view, Long.class);
@@ -119,11 +125,11 @@ class ScopedConnectionsTest {
     }
 
     /**
-     * A region's countries split its rows between them, so the country filter narrows a region and loses nothing of
-     * it; the catalogue is whole for each country, as for every region.
+     * The row counts of a region's countries add up to the row count of the region, so the country filter loses no
+     * rows. Every country reads all rows of the catalogue views.
      */
     @Test
-    void theCountriesOfARegionSplitItsRows() {
+    void countriesPartitionRowsOfTheirRegion() {
         var views = new JdbcTemplate(dataSource)
                 .queryForList(
                         "SELECT table_name FROM information_schema.views WHERE table_schema = ?",
@@ -148,20 +154,21 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** Whatever a region or a country sees hangs off a customer it sees. */
+    /** Every row that a scope can read must refer to a parent row that the scope can also read. */
     @Test
-    void everyRowARegionOrACountrySeesHangsOffACustomerItSees() {
+    void scopeReadsNoRowWithoutItsParentRow() {
         for (var scope : Scopes.all()) {
             assertThat(orphans(scope)).as(scope.key()).isEmpty();
         }
     }
 
     /**
-     * A subquery over a view is re-run for every outer row when H2 cannot cache it, which is why the views carry
-     * their countries as literals: the shapes a model writes readily answer in well under a second.
+     * H2 runs a subquery over a view again for every outer row when it cannot cache the view. The views therefore
+     * contain their countries as literals. The test runs subqueries that a model typically writes, with a timeout of
+     * five seconds.
      */
     @Test
-    void aSubqueryOverAViewAnswersQuickly() {
+    void runsSubqueriesOverViewsWithinTimeout() {
         var lars = connections.templateFor(Scopes.FI_EE);
         lars.setQueryTimeout(5);
 
@@ -176,9 +183,9 @@ class ScopedConnectionsTest {
         }
     }
 
-    /** The model reads what the lists show: as Lars, 805 customers and 4 191 orders. */
+    /** The counts for the region Finland and Estonia are the ones that the application's own lists show. */
     @Test
-    void theModelSeesTheRowsTheListsShow() {
+    void executorReturnsRowCountsOfRegion() {
         var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
 
         assertThat(executor.executeQuery("SELECT COUNT(*) AS n FROM customers"))
@@ -190,7 +197,7 @@ class ScopedConnectionsTest {
     }
 
     @Test
-    void noAccountCanReadATableOfThePublicSchema() {
+    void accountsCannotReadPublicSchema() {
         var tables = new JdbcTemplate(dataSource)
                 .queryForList(
                         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'PUBLIC'", String.class);
@@ -207,16 +214,16 @@ class ScopedConnectionsTest {
     }
 
     @Test
-    void anotherRegionsSchemaIsOutOfReach() {
+    void accountCannotReadSchemaOfOtherRegion() {
         assertThatThrownBy(() -> connections
                         .templateFor(Scopes.FI_EE)
                         .queryForObject("SELECT COUNT(*) FROM scoped_se_no.customers", Long.class))
                 .hasMessageContaining("Not enough rights for object \"SCOPED_SE_NO.CUSTOMERS\"");
     }
 
-    /** A table out of the account's rights and one that does not exist read alike, so neither confirms a name. */
+    /** The error text is the same in both cases, so the model cannot find out whether a table exists. */
     @Test
-    void aForbiddenAndAMissingNameReadAlikeToTheModel() {
+    void reportsForbiddenAndMissingNamesWithSameText() {
         var executor = new JdbcQueryExecutor(() -> connections.templateFor(Scopes.FI_EE), pack);
 
         assertThatThrownBy(() -> executor.executeQuery("SELECT COUNT(*) FROM public.users"))
@@ -231,7 +238,7 @@ class ScopedConnectionsTest {
     }
 
     @Test
-    void onlyTheDemosRegionsAndCountriesHaveAConnection() {
+    void rejectsUnknownScope() {
         assertThatThrownBy(() -> connections.templateFor(Scope.of("fi_se", "Finland and Sweden", "FI", "SE")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("not a region or a country of the demo: fi_se");
@@ -241,7 +248,7 @@ class ScopedConnectionsTest {
         return template.queryForObject("SELECT COUNT(*) FROM " + view, Long.class);
     }
 
-    /** The views with rows whose owner the region does not see. */
+    /** Returns the views with rows whose parent row the scope cannot read. */
     private List<String> orphans(Scope scope) {
         return connections.templateFor(scope).execute((ConnectionCallback<List<String>>) con -> {
             try (var statement = con.createStatement()) {

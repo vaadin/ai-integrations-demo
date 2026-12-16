@@ -28,57 +28,69 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * How visitors use the public demo, for the team to look back on without the running application: one event per
- * line, as JSON, in a file of its own for each day, such as {@code usage-2026-10-20.jsonl}, in the directory that
- * {@code app.usage.dir} names. Neither the database, which starts over with the instance, nor the application log.
- * Without a directory nothing is written, as on a developer's machine. A file is deleted when it is {@value #DAYS_KEPT}
- * days old, as the help of the Dashboard and the Claims view says.
+ * Records how users use the public demo, so that the team can analyse it later without access to the running
+ * application. Writes one JSON event per line to one file per day, such as {@code usage-2026-10-20.jsonl}, in the
+ * directory from the {@code app.usage.dir} property. When the property is empty, as on a developer machine, nothing is
+ * written. A file is deleted after {@value #DAYS_KEPT} days. The help texts of the Dashboard and the Claims view tell
+ * users this.
  * <p>
- * Spring Boot's structured logging writes the lines in its Logstash format: beside Logstash's own fields, an event has
- * its time in {@code @timestamp}, its kind in {@code event}, and the fields of its kind; {@code message} is
- * {@code null}, as an event has no text of its own:
+ * The usage log is separate from the application log. It is also not stored in the database, because the database is
+ * reset when the application restarts.
+ * <p>
+ * Spring Boot's structured logging writes the lines in the Logstash format. In addition to the standard Logstash
+ * fields, every event has its time in {@code @timestamp} and its type in {@code event}. {@code message} is always
+ * {@code null}. The other fields depend on the event type:
  * <ul>
- * <li>{@code visit}, a visit started with its session's first page: {@code visit}.
- * <li>{@code view}, a view the visitor opened: {@code visit} and {@code view}, the view's route.
- * <li>{@code turn}, an AI turn ended: {@code visit}, {@code feature}, {@code prompt}, {@code attachments},
+ * <li>{@code visit}: a session started. Fields: {@code visit}.
+ * <li>{@code view}: the user opened a view. Fields: {@code visit} and {@code view}, the route of the view.
+ * <li>{@code turn}: an AI request ended. Fields: {@code visit}, {@code feature}, {@code prompt}, {@code attachments},
  *     {@code outcome}, {@code finish_reason}, {@code input_tokens}, {@code output_tokens}, {@code duration_ms},
- *     {@code model}, and for a failure {@code error_class} and {@code error_message}. The outcome is {@code answered},
- *     {@code failed}, {@code abandoned} for a turn that never ran, or {@code let go} for one still open at the budget's
- *     deadline; should the response of a turn let go come after all, it is a second event, {@code answered late} or
+ *     {@code model}, {@code error_class} and {@code error_message}. The two error fields are {@code null} unless the
+ *     request failed. {@code outcome} is {@code answered}, {@code failed}, {@code abandoned} (the request was never
+ *     sent to the model) or {@code let go} (the request was still open at the budget's deadline). If the response of a
+ *     {@code let go} request arrives later, it is a second event with the outcome {@code answered late} or
  *     {@code failed late}.
- * <li>{@code refusal}, a request refused before it reached the model: {@code visit}, {@code feature},
- *     {@code prompt}, {@code attachments}, and {@code cap}, the property under {@code app.ai} that refused it.
+ * <li>{@code refusal}: a request was rejected before it reached the model. Fields: {@code visit}, {@code feature},
+ *     {@code prompt}, {@code attachments} and {@code cap}, the name of the property under {@code app.ai} whose limit
+ *     rejected the request.
  * </ul>
- * The visit is the random id of the session's {@code Visit}, never the session's own id; it tells the sessions apart
- * and nothing names the visitor, not even the address the budget counts by. The feature is {@code insights} or
- * {@code claims}. A prompt is kept in full; a refused one up to its first 500 characters, as the activity log keeps
- * it, which by default cuts only a question refused for its length. Of an attachment only its {@code name} and its
- * size in {@code bytes} are kept, never its contents.
+ * {@code visit} is the random id of the session's {@code Visit}, not the id of the HTTP session. It separates the
+ * sessions but does not identify the user. The client IP address that the budget counts by is never written.
+ * {@code feature} is {@code insights} or {@code claims}. The prompt of a {@code turn} event is written in full. The
+ * prompt of a rejected request is cut to 500 characters, as in the activity log. With the default limits this only cuts
+ * a question that was rejected for its length. An attachment is written as its {@code name} and its size in
+ * {@code bytes}, never its content.
  */
 @Component
 public class UsageLog {
 
-    /** How many days a day's file is kept before it is deleted. */
+    /** The number of days after which a daily file is deleted. */
     public static final int DAYS_KEPT = 90;
 
-    /** As much of a refused prompt as is kept: what the activity log keeps, and a question's cap by default. */
+    /**
+     * The maximum length of a rejected prompt in the usage log, in characters. The activity log uses the same length,
+     * and it is also the default {@code maxQuestionLength}.
+     */
     static final int KEPT_OF_A_REFUSED_PROMPT = 500;
 
     private static final Logger LOG = LoggerFactory.getLogger(UsageLog.class);
 
-    /** Where the events go: the day's file, or nowhere. */
+    /** Writes the events to the daily file. Discards them when no directory is configured. */
     private final Logger events;
 
-    /** The logging that writes the files, apart from the application's own; {@code null} while nothing is written. */
+    /**
+     * The Logback context that writes the files, separate from the application's logging. {@code null} when no
+     * directory is configured.
+     */
     private final LoggerContext files;
 
-    /** The model every turn goes to, as {@code application.properties} names it. */
+    /** The name of the model from {@code spring.ai.openai.chat.model}. All AI requests use it. */
     private final String model;
 
     /**
-     * @param dir the directory of the files; nothing is written without one
-     * @param model the model every turn goes to
-     * @param environment the settings of Spring Boot's structured logging, as the application's own log reads them
+     * @param dir the directory for the files. An empty value turns the usage log off.
+     * @param model the name of the model that all AI requests use
+     * @param environment the Spring environment, from which the JSON encoder reads the structured logging settings
      */
     public UsageLog(
             @Value("${app.usage.dir:}") String dir,
@@ -95,17 +107,20 @@ public class UsageLog {
     }
 
     /**
-     * A logger apart from the application's, so that no event reaches the application log and no setting of that log
-     * changes what is written here. It starts a file each day, named by the day, and deletes the files older than
-     * {@link #DAYS_KEPT} days at start and as each day ends. A directory it cannot write to stops the application's
-     * start, and a failure to write later, such as a full disk, is a warning in the application's log.
+     * Creates a logger in its own Logback context. This way no event reaches the application log, and the logging
+     * configuration of the application does not change what is written here. The logger starts a new file every day,
+     * named by the date. It deletes files older than {@link #DAYS_KEPT} days when it starts and at each daily rollover.
+     * <p>
+     * Throws an exception when it cannot write to the directory, which stops the application start. A later write
+     * error, such as a full disk, only causes a warning in the application log.
      */
     private static Logger writingTo(Path dir, LoggerContext context, Environment environment) {
-        // what Spring Boot and SLF4J give the application's context: the encoder reads Spring's environment, and every
-        // event the context's MDC, which nothing here writes to
+        // Spring Boot and SLF4J set these two objects on the application's context, and this context needs them too.
+        // StructuredLogEncoder reads the Spring environment, and Logback reads the context's MDC for every event.
+        // Nothing here writes to the MDC.
         context.putObject(Environment.class.getName(), environment);
         context.setMDCAdapter(new LogbackMDCAdapter());
-        // logback tells a failure only to the context it happened in
+        // Logback reports an error only inside the context where it happened, so pass errors on to the application log.
         StatusListener failures = status -> {
             if (status.getLevel() == Status.ERROR) {
                 LOG.warn("The usage log failed: {}", status.getMessage(), status.getThrowable());
@@ -146,31 +161,31 @@ public class UsageLog {
     }
 
     /**
-     * A visit has started, with its session's first page.
+     * Records that a session started.
      *
-     * @param visit the visit
+     * @param visit the session id, from {@code Visit}
      */
     public void visitStarted(UUID visit) {
         event("visit", visit).log();
     }
 
     /**
-     * The visitor has opened a view.
+     * Records that the user opened a view.
      *
-     * @param visit the visit
-     * @param view the view's route
+     * @param visit the session id, from {@code Visit}
+     * @param view the route of the view
      */
     public void viewOpened(UUID visit, String view) {
         event("view", visit).addKeyValue("view", view).log();
     }
 
     /**
-     * A turn has ended, however it ended.
+     * Records that an AI request ended.
      *
-     * @param request what was asked, and by whom
-     * @param outcome how the turn ended, as the budget names it
-     * @param ended the response, or {@code null} for a turn that never ran or was let go
-     * @param took how long the turn took
+     * @param request the request that ended
+     * @param outcome the outcome that {@link AiBudget} determined, such as {@code answered} or {@code let go}
+     * @param ended the response event, or {@code null} for a request that was abandoned or passed the deadline
+     * @param took the time since the budget allowed the request
      */
     void turnEnded(Request request, String outcome, ResponseEvent ended, Duration took) {
         var metadata = Optional.ofNullable(ended).flatMap(ResponseEvent::getMetadata);
@@ -196,10 +211,10 @@ public class UsageLog {
     }
 
     /**
-     * A request refused before it reached the model.
+     * Records a request that was rejected before it reached the model.
      *
-     * @param request what was asked, and by whom
-     * @param cap the cap that refused it, named by its property under {@code app.ai}
+     * @param request the rejected request
+     * @param cap the limit that rejected it, as the name of its property under {@code app.ai}
      */
     void refused(Request request, String cap) {
         about("refusal", request, kept(request.prompt()))
@@ -207,7 +222,10 @@ public class UsageLog {
                 .log();
     }
 
-    /** An event about a request: in which visit, from which feature, and what, attachments by name and size alone. */
+    /**
+     * Starts an event about a request, with the fields {@code feature}, {@code prompt} and {@code attachments}. Writes
+     * only the name and size of an attachment.
+     */
     private LoggingEventBuilder about(String kind, Request request, String prompt) {
         return event(kind, request.caller().visit())
                 .addKeyValue("feature", request.feature())
@@ -217,12 +235,12 @@ public class UsageLog {
                         request.attachments().stream().map(UsageLog::named).toList());
     }
 
-    /** An event of the given kind in the given visit, the two fields every event has. */
+    /** Starts an event with the two fields that every event has: {@code event} and {@code visit}. */
     private LoggingEventBuilder event(String kind, UUID visit) {
         return events.atInfo().addKeyValue("event", kind).addKeyValue("visit", visit);
     }
 
-    /** An attachment as the log keeps it: its name and its size, never what it holds. */
+    /** Returns the name and size of an attachment as a JSON object. The content is never written. */
     private static Map<String, Object> named(AiAttachment attachment) {
         var named = new LinkedHashMap<String, Object>();
         named.put("name", attachment.name());
@@ -230,7 +248,9 @@ public class UsageLog {
         return named;
     }
 
-    /** A refused prompt up to its first 500 characters, cut where a character begins. */
+    /**
+     * Cuts a rejected prompt to its first 500 characters. Counts code points, so that a surrogate pair is not split.
+     */
     private static String kept(String prompt) {
         if (prompt == null || prompt.codePointCount(0, prompt.length()) <= KEPT_OF_A_REFUSED_PROMPT) {
             return prompt;
@@ -238,7 +258,7 @@ public class UsageLog {
         return prompt.substring(0, prompt.offsetByCodePoints(0, KEPT_OF_A_REFUSED_PROMPT)) + "…";
     }
 
-    /** Closes the day's file as the application stops, and waits for the deletion of old files to finish. */
+    /** Closes the current file when the application stops. Also waits until Logback has finished deleting old files. */
     @PreDestroy
     public void close() {
         if (files != null) {

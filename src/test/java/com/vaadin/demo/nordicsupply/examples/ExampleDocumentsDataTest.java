@@ -15,20 +15,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * The example documents name customers, contacts, orders, shipments and products of the dataset, so that the assistant
- * finds what it reads about. The documents are written by hand and the dataset is generated, so this test keeps the
- * two together: every name, number, date and price a document states is the dataset's.
+ * Checks that the example documents match the bundled dataset. The documents are written by hand and the dataset is
+ * generated. The assistant can find a customer, an order or a shipment only when the names, numbers, dates and
+ * prices in a document are the same as in the dataset.
  */
 @SpringBootTest
 class ExampleDocumentsDataTest {
 
-    /** An order line as a document states it: the product, how many, and the unit price when the document gives it. */
+    /** An order line as a document states it. {@code unitPrice} is null when the document gives no price. */
     private record Line(String sku, int quantity, String unitPrice) {}
 
-    /** A shipment as a document states it; a detail the document leaves out is {@code null}. */
+    /** A shipment as a document states it. A field is null when the document does not state it. */
     private record Shipment(String number, String carrier, String tracking, LocalDate delivered) {}
 
-    /** What one document says about the dataset. */
+    /** The facts from one document that the tests compare with the dataset. */
     private record Facts(
             String document,
             String customer,
@@ -114,7 +114,7 @@ class ExampleDocumentsDataTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void everyDocumentIsOffered() {
+    void coversEveryExampleDocument() {
         assertThat(PaintedExamples.ALL.all())
                 .extracting(ExampleDocument::name)
                 .containsExactlyInAnyOrderElementsOf(
@@ -122,7 +122,7 @@ class ExampleDocumentsDataTest {
     }
 
     @Test
-    void theCustomersAndTheirContactsExist() {
+    void customersAndContactsExistInDataset() {
         for (var facts : FACTS) {
             var customer = jdbc.queryForMap("select id, city from customers where name = ?", facts.customer());
             assertThat(customer.get("CITY")).as(facts.document()).isEqualTo(facts.city());
@@ -136,7 +136,7 @@ class ExampleDocumentsDataTest {
     }
 
     @Test
-    void theOrdersAreTheCustomersAndSayWhatTheDocumentsSay() {
+    void ordersBelongToCustomersAndMatchDocuments() {
         for (var facts : FACTS) {
             var order = jdbc.queryForMap(
                     "select o.id, c.name as customer, o.customer_reference, o.total_net from orders o"
@@ -155,7 +155,7 @@ class ExampleDocumentsDataTest {
     }
 
     @Test
-    void theShipmentsBelongToTheOrdersAndSayWhatTheDocumentsSay() {
+    void shipmentsBelongToOrdersAndMatchDocuments() {
         for (var facts : FACTS) {
             var shipment = jdbc.queryForMap(
                     "select o.order_number, s.carrier, s.tracking_number, cast(s.delivered_at as date) as delivered"
@@ -181,7 +181,7 @@ class ExampleDocumentsDataTest {
     }
 
     @Test
-    void theOrderLinesAreTheProductsQuantitiesAndPricesTheDocumentsName() {
+    void orderLinesMatchProductsQuantitiesAndPrices() {
         for (var facts : FACTS) {
             var lines = jdbc.queryForList(
                     "select p.sku, l.quantity, l.unit_price from order_lines l join products p on p.id = l.product_id"

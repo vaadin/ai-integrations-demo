@@ -4,11 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** The dataset's files are found by their path inside the dataset. */
 class PackDataTest {
 
     @Test
-    void readsAFileOfTheDataset() throws Exception {
+    void readsFileOfDataset() throws Exception {
         var pack = new PackData();
 
         assertThat(pack.read("sql/schema-h2.sql")).startsWith("-- Nordic Supply demo schema");
@@ -16,7 +15,7 @@ class PackDataTest {
     }
 
     @Test
-    void aFileTheDatasetDoesNotHaveDoesNotExist() {
+    void returnsNonExistentResourceForMissingFile() {
         assertThat(new PackData().resource("sql/no-such-file.sql").exists()).isFalse();
     }
 }

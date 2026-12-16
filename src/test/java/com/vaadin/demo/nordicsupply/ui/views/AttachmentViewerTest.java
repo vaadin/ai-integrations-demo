@@ -22,27 +22,26 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.examples.PaintedExamples;
 
-/**
- * A PDF is shown as its pages and an image as one, with the model told their shape; an outline goes on the text a
- * PDF prints, or where the model placed it on an image, coloured by confidence; a text marks the snippets in it.
- */
 class AttachmentViewerTest {
 
-    /** A page is an image the UI serves; held here, since the current UI is kept only weakly. */
+    /**
+     * The UI serves the page images. The field keeps a strong reference to it, because {@code UI.setCurrent} holds
+     * it only weakly.
+     */
     private final UI ui = new UI();
 
     @BeforeEach
-    void aUi() {
+    void setCurrentUi() {
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void aPdfIsShownAsItsPagesAndDescribedToTheModel() {
+    void showsPdfPagesAndDescribesTheirSize() {
         var viewer = viewerOf("Late delivery.pdf");
 
         assertThat(pagesOf(viewer)).isEqualTo(1);
@@ -50,7 +49,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void aPdfWithPagesOfDifferentSizesIsDescribedPageByPage() {
+    void describesEachPageWhenSizesDiffer() {
         var viewer = viewerOf("Damaged pallet.pdf");
 
         assertThat(pagesOf(viewer)).isEqualTo(2);
@@ -60,7 +59,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void anImageIsOnePageOfItsSizeInPixels() {
+    void showsImageAsOnePageAndDescribesPixelSize() {
         var viewer = viewerOf("Wrong colour.png");
 
         assertThat(pagesOf(viewer)).isEqualTo(1);
@@ -68,7 +67,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void anOutlineOnAPdfGoesOnTheTextItNamesNotOnTheEstimate() {
+    void outlinesPdfTextInsteadOfModelRegion() {
         var viewer = viewerOf("Damaged pallet.pdf");
         var farOff = new PageRegion(1, new Rect(0.05, 0.05, 0.2, 0.02));
 
@@ -83,7 +82,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void anOutlineOnAnImageIsWhereTheModelPlacedIt() {
+    void outlinesModelRegionOnImage() {
         var viewer = viewerOf("Wrong colour.png");
         var region = new PageRegion(1, new Rect(0.1, 0.2, 0.3, 0.05));
 
@@ -99,7 +98,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void anOutlineSaysWhyTheValueRestsOnItAndTheReasoningIsNoOutline() {
+    void usesReasoningAsTooltipAndDoesNotOutlineIt() {
         var viewer = viewerOf("Wrong colour.png");
         var region = new PageRegion(1, new Rect(0.1, 0.2, 0.3, 0.05));
 
@@ -116,7 +115,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void anExtractOnAPageTheAttachmentDoesNotHaveIsNotOutlined() {
+    void skipsExtractWithUnknownPageOrNoLocation() {
         var viewer = viewerOf("Wrong colour.png");
 
         viewer.show(new ValueSource(
@@ -129,7 +128,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void noSourceClearsTheOutlines() {
+    void removesOutlinesForNullSource() {
         var viewer = viewerOf("Wrong colour.png");
         viewer.show(new ValueSource(
                 ConfidenceLevel.HIGH, List.of(new SourceExtract("x", new PageRegion(1, new Rect(0, 0, 1, 1))))));
@@ -140,7 +139,7 @@ class AttachmentViewerTest {
     }
 
     @Test
-    void aTextMarksTheSnippetsItHas() {
+    void marksSnippetsFoundInText() {
         var message = "20 jackets came in Moss\nGreen, we ordered Midnight Blue.";
         var viewer = new AttachmentViewer(
                 new AiAttachment("Pasted text", "text/plain", message.getBytes(StandardCharsets.UTF_8)));
@@ -168,7 +167,7 @@ class AttachmentViewerTest {
         return new AttachmentViewer(PaintedExamples.named(name).attachment());
     }
 
-    /** The pages a viewer shows: none for a text. */
+    /** Counts the pages that a viewer shows. A text has none. */
     private static long pagesOf(AttachmentViewer viewer) {
         return viewer.getChildren()
                 .filter(child -> child instanceof Div page && page.hasClassName("attachment-page"))

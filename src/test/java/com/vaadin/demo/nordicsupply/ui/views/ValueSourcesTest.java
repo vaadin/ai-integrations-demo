@@ -11,14 +11,13 @@ import com.vaadin.flow.component.ai.common.SourceExtract;
 import com.vaadin.flow.component.ai.common.ValueSource;
 import org.junit.jupiter.api.Test;
 
-/** A value's source is read apart into the snippets quoted from the message and the reasoning the model gave. */
 class ValueSourcesTest {
 
     private static final SourceExtract SNIPPET =
             new SourceExtract("SO-2026-006830", new PageRegion(1, new Rect(0.4, 0.3, 0.2, 0.03)));
 
     @Test
-    void theReasoningIsToldApartFromTheSnippets() {
+    void separatesReasoningFromSnippets() {
         var source = new ValueSource(
                 ConfidenceLevel.HIGH,
                 List.of(SNIPPET, new SourceExtract("Reasoning: The subject names the order.", null)));
@@ -28,7 +27,7 @@ class ValueSourcesTest {
     }
 
     @Test
-    void theMarkIsReadWhateverItsCaseAndTheSpaceAroundIt() {
+    void recognisesReasoningPrefixIgnoringCaseAndWhitespace() {
         var source = new ValueSource(null, List.of(new SourceExtract("  reasoning:   As the sender wrote.", null)));
 
         assertThat(ValueSources.snippets(source)).isEmpty();
@@ -36,7 +35,7 @@ class ValueSourcesTest {
     }
 
     @Test
-    void aSourceWithoutReasoningIsItsSnippets() {
+    void returnsNoReasoningForEmptyReasoningExtract() {
         var source = new ValueSource(ConfidenceLevel.LOW, List.of(SNIPPET, new SourceExtract("Reasoning:", null)));
 
         assertThat(ValueSources.snippets(source)).containsExactly(SNIPPET);

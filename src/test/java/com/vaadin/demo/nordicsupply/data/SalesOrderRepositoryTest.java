@@ -13,7 +13,7 @@ import org.springframework.data.domain.PageRequest;
 
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/** The order queries against the dataset as generated, whose as-of date is 2026-09-07, within a region's countries. */
+/** Runs the order queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class SalesOrderRepositoryTest {
 
@@ -23,14 +23,14 @@ class SalesOrderRepositoryTest {
     private SalesOrderRepository orders;
 
     @Test
-    void anEmptyTermMatchesEveryOrder() {
+    void emptyTermMatchesEveryOrder() {
         assertThat(orders.search("", Scopes.ALL.countries(), PageRequest.of(0, 1))
                         .getTotalElements())
                 .isEqualTo(12_426);
     }
 
     @Test
-    void aTermMatchesTheOrderNumber() {
+    void termMatchesOrderNumber() {
         var rows = orders.search(SearchTerms.like("SO-2026-0073"), Scopes.ALL.countries(), ALL)
                 .getContent();
 
@@ -40,7 +40,7 @@ class SalesOrderRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheCustomer() {
+    void termMatchesCustomer() {
         var rows = orders.search(SearchTerms.like("arcticstore"), Scopes.ALL.countries(), ALL)
                 .getContent();
 
@@ -50,7 +50,7 @@ class SalesOrderRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheStatus() {
+    void termMatchesStatus() {
         var rows = orders.search(SearchTerms.like("partially_shipped"), Scopes.ALL.countries(), ALL)
                 .getContent();
 
@@ -58,7 +58,7 @@ class SalesOrderRepositoryTest {
     }
 
     @Test
-    void aWildcardInTheTermMatchesOnlyItself() {
+    void wildcardInTermMatchesLiterally() {
         var underscore = orders.search(SearchTerms.like("_"), Scopes.ALL.countries(), ALL)
                 .getContent();
         var percent = orders.search(SearchTerms.like("%"), Scopes.ALL.countries(), ALL)
@@ -71,7 +71,7 @@ class SalesOrderRepositoryTest {
     }
 
     @Test
-    void aRegionSeesOnlyTheOrdersOfItsOwnCustomers() {
+    void countsOnlyOrdersOfCustomersInGivenCountries() {
         assertThat(orders.search("", Scopes.FI_EE.countries(), PageRequest.of(0, 1))
                         .getTotalElements())
                 .isEqualTo(4_191);
@@ -83,9 +83,9 @@ class SalesOrderRepositoryTest {
                 .isEqualTo(2_367);
     }
 
-    /** Of the 96 orders of the Arcticstore customers, the 42 of the Finnish and Estonian ones. */
+    /** The Arcticstore customers have 96 orders. 42 of them belong to customers in Finland and Estonia. */
     @Test
-    void aSearchFindsOnlyTheRegionsOrders() {
+    void searchFindsOnlyOrdersInGivenCountries() {
         var rows = orders.search(SearchTerms.like("arcticstore"), Scopes.FI_EE.countries(), ALL)
                 .getContent();
 
@@ -95,7 +95,7 @@ class SalesOrderRepositoryTest {
     }
 
     @Test
-    void aCustomersOrdersToChooseFromAreItsOwnNewestFirst() {
+    void optionsOfReturnsOrdersOfCustomerNewestFirst() {
         var options = orders.optionsOf(1186);
 
         assertThat(options).hasSize(7).first().satisfies(order -> {

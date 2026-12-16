@@ -13,23 +13,26 @@ import com.vaadin.demo.nordicsupply.domain.ActivityEntry;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
 /**
- * The activity log, the audit trail of the demo's AI: every turn a view sends to the model, with what the model could
- * see and what it proposed or answered, and every decision taken on a result, a person keeping it or a rule refusing
- * a prompt. The AI's own hooks write it, through {@code ai.TurnLog}; the Activity log view reads it.
+ * Writes the activity log, which is the audit trail of the demo's AI features. The log has an entry for every AI
+ * request, with the prompt, a description of the data the model could read, and the model's proposal or answer. It
+ * also has an entry when a user applies an AI result and when a rule rejects a prompt.
  * <p>
- * Everyone signs in as one of the same four employees, so every row also names the visit that wrote it: a visit reads
- * only its own rows, and {@link #forget} deletes them when the visit's session ends. Times are the demo clock's, in
- * Helsinki.
+ * The views do not call this class directly. The listeners in {@code ai.TurnLog} call it. The Activity log view reads
+ * the entries through {@link ActivityEntryRepository}.
+ * <p>
+ * All users of the demo share the same four demo users, so every entry also stores the id of the session that wrote
+ * it. A session reads only its own entries, and {@link #forget} deletes them when the session ends. The timestamps
+ * come from {@code DemoClock}, in the Europe/Helsinki time zone.
  */
 @Service
 public class ActivityLog {
 
-    /** Who writes a row: the visit, and the employee it is signed in as. */
+    /** Identifies who writes an entry: the session id ({@code visit}) and the id of the selected demo user. */
     public record Author(UUID visit, int userId) implements Serializable {}
 
     private final ActivityEntryRepository entries;
 
-    /** The model every turn goes to, as {@code application.properties} names it. */
+    /** The configured model name, from the {@code spring.ai.openai.chat.model} property. */
     private final String model;
 
     public ActivityLog(ActivityEntryRepository entries, @Value("${spring.ai.openai.chat.model}") String model) {
@@ -38,9 +41,10 @@ public class ActivityLog {
     }
 
     /**
-     * A prompt as it leaves for the model, and what the model may see with it.
+     * Records the start of an AI request.
      *
-     * @return the turn's row, which {@link #ended} and {@link #proposed} complete
+     * @param modelCouldSee a description of the data the model can read in addition to the prompt
+     * @return the id of the new entry, to pass to {@link #ended} and {@link #proposed}
      */
     @Transactional
     public long asked(Author author, ActivityView view, String prompt, String modelCouldSee) {
@@ -49,8 +53,9 @@ public class ActivityLog {
     }
 
     /**
-     * How a turn ended: the model's answer, or why it failed, and why the model stopped and the tokens the turn took,
-     * each {@code null} when the provider did not say. Nothing happens to a turn whose visit has ended.
+     * Records the end of an AI request. {@code answer} is the model's answer, or a description of the failure. The
+     * finish reason and the token counts are {@code null} when the provider did not report them. Does nothing when
+     * the entry is already deleted because its session has ended.
      */
     @Transactional
     public void ended(long turn, String answer, String finishReason, Integer inputTokens, Integer outputTokens) {
@@ -58,8 +63,8 @@ public class ActivityLog {
     }
 
     /**
-     * What the model proposed in a turn, a table's query, what a turn changed of a chart or a form's values, which the
-     * log keeps over its answer.
+     * Records what the model proposed in an AI request: the SQL query of a table, the changes to a chart, or the
+     * values of a form. The entry then holds the proposal instead of the model's answer.
      */
     @Transactional
     public void proposed(long turn, String proposal) {
@@ -67,8 +72,9 @@ public class ActivityLog {
     }
 
     /**
-     * A result a person kept: a claim created from the form the AI filled in. A dashboard's save is none: it keeps the
-     * dashboard as it is, also after a mere move or resize, which decides nothing about what the AI proposed.
+     * Records that a user applied an AI result. The demo calls this when a user creates a claim from the form that
+     * the AI filled in. Saving a dashboard is not recorded. A save also happens after a widget was only moved or
+     * resized, so it does not show that the user accepted a proposal.
      */
     @Transactional
     public void applied(Author author, ActivityView view, String what) {
@@ -76,14 +82,14 @@ public class ActivityLog {
                 now(), author.visit(), author.userId(), view, ActivityEntry.Decision.APPLIED, null, what, null));
     }
 
-    /** A prompt a rule refused before it reached the model, and the rule. */
+    /** Records a prompt that a rule rejected before it was sent to the model. {@code rule} is the reason. */
     @Transactional
     public void refused(Author author, ActivityView view, String prompt, String rule) {
         entries.save(ActivityEntry.decision(
                 now(), author.visit(), author.userId(), view, ActivityEntry.Decision.REJECTED, prompt, null, rule));
     }
 
-    /** Deletes the rows of a visit. */
+    /** Deletes the entries of a session. */
     @Transactional
     public void forget(UUID visit) {
         entries.deleteByVisit(visit);

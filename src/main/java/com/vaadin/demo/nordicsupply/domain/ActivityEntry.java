@@ -15,16 +15,20 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 /**
- * One row of the activity log: a turn sent to the model, or a decision taken on a result. A turn has the prompt as it
- * went out, what the model could see with it, the model, and once it has ended, what the model proposed or answered,
- * why it stopped and the tokens it took. A decision is a person's approval of a result or a rule's refusal of a
- * prompt, with the rule. Both name the visit that wrote them, the employee signed in, the view and the time.
+ * One entry of the activity log. There are two kinds of entries, created by {@link #turn} and {@link #decision}.
+ * <p>
+ * A turn entry records one AI request: the prompt, a description of the data the model could read, and the model
+ * name. When the request ends, {@link #end} adds the model's answer, the finish reason and the token counts.
+ * <p>
+ * A decision entry records that a user applied an AI result, or that a rule rejected a prompt.
+ * <p>
+ * Every entry stores the session id ({@code visit}), the id of the selected demo user, the view and the time.
  */
 @Entity
 @Table(name = "activity_log")
 public class ActivityEntry {
 
-    /** What was decided on a result: kept by a person, or refused by a rule. */
+    /** {@code APPLIED} when a user applied an AI result. {@code REJECTED} when a rule rejected a prompt. */
     public enum Decision {
         APPLIED,
         REJECTED
@@ -83,7 +87,7 @@ public class ActivityEntry {
         this.view = view;
     }
 
-    /** A turn as it leaves for the model. */
+    /** Creates the entry for an AI request that starts. */
     public static ActivityEntry turn(
             LocalDateTime at,
             UUID visit,
@@ -99,7 +103,7 @@ public class ActivityEntry {
         return entry;
     }
 
-    /** A decision on a result: what was kept or refused, and for a refusal the rule. */
+    /** Creates a decision entry. {@code rule} is the reason for a rejection, and {@code null} otherwise. */
     public static ActivityEntry decision(
             LocalDateTime at,
             UUID visit,
@@ -118,8 +122,9 @@ public class ActivityEntry {
     }
 
     /**
-     * How the turn ended: the model's answer, or why it failed, which stays unless the turn proposed something, and
-     * why the model stopped and the tokens the turn took, each {@code null} when the provider did not say.
+     * Records the end of the AI request. {@code answer} is the model's answer, or a description of the failure. It is
+     * stored only when the entry has no proposal. The finish reason and the token counts are {@code null} when the
+     * provider did not report them.
      */
     public void end(String answer, String finishReason, Integer inputTokens, Integer outputTokens) {
         if (proposal == null) {
@@ -130,7 +135,7 @@ public class ActivityEntry {
         this.outputTokens = outputTokens;
     }
 
-    /** What the model proposed in the turn, in place of its answer. */
+    /** Stores what the model proposed in the AI request. The proposal replaces the model's answer. */
     public void propose(String proposal) {
         this.proposal = proposal;
     }

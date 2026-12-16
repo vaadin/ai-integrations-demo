@@ -26,21 +26,26 @@ import com.vaadin.demo.nordicsupply.util.Images;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
 /**
- * The example documents of the Claims view: six complaints from customers of the dataset, one per country, each a
- * different kind of document and a different kind of claim. Every name, number, product and price in them is in the
- * data, so the assistant can find the customer, the order and the shipment it reads about. They are painted at
- * start-up by {@link DocumentPainter}, PDFs and images alike, so the repository holds no binary files and what each
- * document says is written here. The PDFs carry their text as an OCR'd scan does, under the page image, so the view
- * outlines a value's source on the words themselves; the images carry none, as a screenshot or a photo does not.
+ * Creates the example documents of the Claims view. There are six customer complaints, one from each country in the
+ * bundled dataset. Each one is a different type of document and a different type of claim.
+ * <p>
+ * Every name, number, product and price in the documents exists in the dataset, so the assistant can find the
+ * customer, the order and the shipment that a document mentions.
+ * <p>
+ * {@link DocumentPainter} paints all documents at start-up, so the repository contains no binary files and the
+ * content of each document is in this class. The PDFs contain their text as an invisible text layer, like a scan
+ * that was processed with OCR. The Claims view uses this layer to outline the source of a value on the page. The
+ * images contain no text layer, like a real screenshot or photo.
  * <ul>
- * <li>{@code Damaged pallet.pdf}: a Finnish store's exported email with the scanned delivery note the driver wrote
- * the damage on, two pages.</li>
- * <li>{@code Missing cartons.png}: a screenshot of a Swedish web shop's message in the customer portal.</li>
- * <li>{@code Late delivery.pdf}: a German store's letter asking for compensation.</li>
- * <li>{@code Quality defect.jpg}: a photo of a quality report form a Norwegian store filled in by hand.</li>
- * <li>{@code Pricing dispute.pdf}: a Danish department store's scan of an invoice with the dispute written on
- * it.</li>
- * <li>{@code Wrong colour.png}: a screenshot of an Estonian web shop's chat with its account manager.</li>
+ * <li>{@code Damaged pallet.pdf}: an exported email from a Finnish store. Its second page is the scanned delivery
+ * note with a handwritten remark about the damage.</li>
+ * <li>{@code Missing cartons.png}: a screenshot of a message that a Swedish web shop wrote in the customer
+ * portal.</li>
+ * <li>{@code Late delivery.pdf}: a letter from a German store that asks for compensation.</li>
+ * <li>{@code Quality defect.jpg}: a photo of a quality report form that a Norwegian store filled in by hand.</li>
+ * <li>{@code Pricing dispute.pdf}: a scanned invoice with a handwritten note from a Danish store about the
+ * price.</li>
+ * <li>{@code Wrong colour.png}: a screenshot of a chat between an Estonian web shop and its account manager.</li>
  * </ul>
  */
 @Component
@@ -49,17 +54,17 @@ public class ExampleDocuments {
     private static final String PNG = "image/png";
     private static final String JPEG = "image/jpeg";
 
-    /** The margin of an A4 page, and the width of its text. */
+    /** The left and right margin of an A4 page, in pixels. */
     private static final int MARGIN = 110;
 
     private static final int TEXT_WIDTH = A4_WIDTH - 2 * MARGIN;
 
     private static final float PHOTO_QUALITY = 0.82f;
 
-    /** The margin under the exported email's signature, where its page ends. */
+    /** The space below the signature of the exported email. The page of the email ends there. */
     private static final int EMAIL_BOTTOM_MARGIN = 80;
 
-    /** The chat app's colours: its bars, the other side's bubbles and one's own, its text and its faint text. */
+    /** The colours of the chat app: the bars, the bubbles of both persons, the text and the secondary text. */
     private static final Color CHAT_BAR = new Color(0x12, 0x20, 0x29);
 
     private static final Color CHAT_THEIRS = new Color(0x1f, 0x2c, 0x34);
@@ -74,12 +79,12 @@ public class ExampleDocuments {
                 damagedPallet(), missingCartons(), lateDelivery(), qualityDefect(), pricingDispute(), wrongColour());
     }
 
-    /** Every example, in the order they are shown. */
+    /** Returns all examples in the order in which the Claims view shows them. */
     public List<ExampleDocument> all() {
         return all;
     }
 
-    /** The examples whose customers are in the given countries: those a region's account can register. */
+    /** Returns the examples from customers in the given countries. A demo user gets the examples of their region. */
     public List<ExampleDocument> forCountries(Collection<String> countries) {
         return all.stream()
                 .filter(example -> countries.contains(example.country()))
@@ -100,9 +105,11 @@ public class ExampleDocuments {
     }
 
     /**
-     * Ridge Sport & Fritid Oy, Rovaniemi: a crushed pallet, with the delivery note as the second page. The email is
-     * exported to a page of its own height, as mail clients print to PDF, so the text fills it; on a page that is
-     * mostly blank the model places its source rectangles above the text.
+     * Creates the claim of Ridge Sport & Fritid Oy, Rovaniemi, about a crushed pallet. Page 1 is the email and page 2
+     * is the scanned delivery note.
+     * <p>
+     * The email page ends below the signature, like an email that a mail client prints to PDF. On a page that is
+     * mostly blank, the model places its source rectangles above the text.
      */
     private static ExampleDocument damagedPallet() {
         var email = DocumentPainter.a4(1);
@@ -197,7 +204,7 @@ public class ExampleDocuments {
                 List.of(email.page(y + EMAIL_BOTTOM_MARGIN), note.scanned()));
     }
 
-    /** Forestshop AB, Uppsala: a package short, written in the customer portal. */
+    /** Creates the claim of Forestshop AB, Uppsala, about a missing package: a message in the customer portal. */
     private static ExampleDocument missingCartons() {
         var shot = new DocumentPainter(1400, 1000, new Color(0xf3, 0xf4, 0xf6), 3);
         var chrome = new Color(0xde, 0xe1, 0xe6);
@@ -256,7 +263,7 @@ public class ExampleDocuments {
                 shot.page().image());
     }
 
-    /** Berlin Fritid GmbH: a letter asking compensation for a delivery six days late. */
+    /** Creates the claim of Berlin Fritid GmbH: a letter that asks for compensation for a delivery six days late. */
     private static ExampleDocument lateDelivery() {
         var letter = DocumentPainter.a4(4);
         letter.text("BERLIN FRITID GmbH", MARGIN, 170, serifBold(44), INK)
@@ -277,7 +284,7 @@ public class ExampleDocuments {
                         serifBold(30),
                         INK)
                 + 30;
-        // the signature goes in the room under the closing
+        // The extra 50 pixels leave space for the signature below the closing.
         y = letter.paragraphs(
                         MARGIN,
                         y,
@@ -311,7 +318,7 @@ public class ExampleDocuments {
         return pdf("Late delivery.pdf", "Letter, 1 page", "DE", List.of(letter.page()));
     }
 
-    /** Polar Adventure AS, Oslo: a quality report form filled in by hand and photographed. */
+    /** Creates the claim of Polar Adventure AS, Oslo: a photo of a quality report form that is filled in by hand. */
     private static ExampleDocument qualityDefect() {
         var form = new DocumentPainter(1200, 1800, DocumentPainter.PAPER, 5);
         int left = 90;
@@ -357,7 +364,7 @@ public class ExampleDocuments {
         return jpeg("Quality defect.jpg", "Photo of a filled-in form", "NO", form.photographed());
     }
 
-    /** Sørensen Outdoor ApS, Roskilde: an invoice with the price dispute written on it, scanned. */
+    /** Creates the claim of Sørensen Outdoor ApS, Roskilde: a scanned invoice with a handwritten price dispute. */
     private static ExampleDocument pricingDispute() {
         var invoice = DocumentPainter.a4(6);
         invoice.text("NORDIC SUPPLY", MARGIN, 170, sansBold(46), INK)
@@ -440,7 +447,7 @@ public class ExampleDocuments {
                 "Pricing dispute.pdf", "Scanned invoice with a note on it, 1 page", "DK", List.of(invoice.scanned()));
     }
 
-    /** Aapastore OÜ, Tartu: the wrong colour delivered, in a chat with the account manager. */
+    /** Creates the claim of Aapastore OÜ, Tartu: a chat with the account manager about jackets in the wrong colour. */
     private static ExampleDocument wrongColour() {
         var phone = new DocumentPainter(1000, 1880, new Color(0x0b, 0x14, 0x1a), 7);
         phone.box(0, 0, 1000, 60, CHAT_BAR, null, 0)
@@ -500,7 +507,7 @@ public class ExampleDocuments {
                 "Wrong colour.png", "Screenshot of a chat", "EE", phone.page().image());
     }
 
-    /** The header block of an exported email: the fields a mail client prints above the message. */
+    /** Draws the header fields that a mail client prints above a message. Returns the baseline for the message text. */
     private static int emailHeader(
             DocumentPainter page, String from, String to, String date, String subject, String attachments) {
         var label = sansBold(26);
@@ -518,8 +525,8 @@ public class ExampleDocuments {
     }
 
     /**
-     * A field of a paper form: its label in small capitals, a ruled line for the answer, and the answer written in
-     * by hand. Returns where the next row of fields starts.
+     * Draws one field of a paper form: the label in capital letters, a line for the answer, and the handwritten
+     * answer. Returns the y position of the next row of fields.
      */
     private static int formField(DocumentPainter form, String label, int x, int y, int width, String answer) {
         form.text(label.toUpperCase(), x, y, sansBold(20), GREY)
@@ -528,7 +535,10 @@ public class ExampleDocuments {
         return y + 110;
     }
 
-    /** A row of checkboxes with their labels, the one at {@code checked} crossed by hand. */
+    /**
+     * Draws a row of checkboxes with their labels. The checkbox at index {@code checked} gets a handwritten cross.
+     * Returns the y position of the next row.
+     */
     private static int checkboxes(DocumentPainter form, int x, int y, String[] labels, int checked) {
         int cursor = x;
         for (int i = 0; i < labels.length; i++) {
@@ -542,7 +552,10 @@ public class ExampleDocuments {
         return y + 70;
     }
 
-    /** One message of a chat, in a bubble on the writer's side with the time under it. Returns where the next starts. */
+    /**
+     * Draws one chat message in a bubble, with the time below it. A message with {@code mine} set is on the right
+     * side, the other messages are on the left. Returns the y position of the next message.
+     */
     private static int bubble(DocumentPainter phone, String text, int y, boolean mine, String time) {
         Font font = sans(26);
         int width = 640;

@@ -66,8 +66,9 @@ import com.vaadin.demo.nordicsupply.domain.WidgetType;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
 /**
- * A widget asks its question with the demo's instructions and the demo's date, takes the model's title and
- * description for itself, and shows the rest in its chat. A saved widget comes back with its chat and its query.
+ * Tests an {@link InsightWidget} with scripted providers in place of a model. The tests cover how the widget sends
+ * questions, applies the model's tool calls, enforces the AI budget, writes to the activity log, and saves and
+ * restores its state.
  */
 class InsightWidgetTest {
 
@@ -76,16 +77,16 @@ class InsightWidgetTest {
     private final ScriptedProvider model = new ScriptedProvider(
             "Counted from late_shipments.", named("Late shipments", "Shipments after the promised date."));
 
-    /** Where the widgets' turns are recorded, as the Dashboard view hands it to them. */
+    /** A mock of the activity log that the widgets' {@link TurnLog} writes to. */
     private final ActivityLog log = mock(ActivityLog.class);
 
     private final TurnLog turns =
             new TurnLog(log, new ActivityLog.Author(UUID.randomUUID(), 8), ActivityView.DASHBOARD);
 
-    /** A model that answers each turn as the next of the test's models would: with a scripted reply, or a failure. */
+    /** The providers that {@link #answering} uses, one for each request, in this order. */
     private final Deque<LlmProvider> answers = new ArrayDeque<>();
 
-    /** The object whose tools the last widget gave its model: the widget. */
+    /** The tool object that the last created widget passed to its provider factory. It is the widget itself. */
     private Object widgetTools;
 
     private final LlmProvider answering = new LlmProvider() {
@@ -96,18 +97,18 @@ class InsightWidgetTest {
 
         @Override
         public void setHistory(List<ChatMessage> history, Map<String, List<AiAttachment>> attachments) {
-            // a restored chat is the provider's memory to keep; this one keeps none
+            // A real provider keeps restored messages as conversation history. This provider ignores them.
         }
     };
     private final AiBudget budget = Budgets.budget();
 
     private final UI ui = TestUi.withSession();
 
-    /** A small database of weekly counts per country, for the widgets whose model calls the tools. */
+    /** A small database for the tests in which the model's tool calls run queries. */
     private static EmbeddedDatabase weekly;
 
     @BeforeAll
-    static void weeklyCounts() {
+    static void createDatabase() {
         weekly = new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.H2)
                 .setName("insightwidgettest")
@@ -121,31 +122,34 @@ class InsightWidgetTest {
     }
 
     @AfterAll
-    static void closed() {
+    static void shutDownDatabase() {
         weekly.shutdown();
     }
 
     @BeforeEach
-    void aModel() {
+    void setCurrentUi() {
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
-    /** A widget on the page, so that the model's reply reaches it. */
+    /** Creates a widget with the default scripted provider. */
     private InsightWidget widget(WidgetType type) {
         return widget(type, model);
     }
 
-    /** A widget with the given model, on the database of weekly counts, which the model's tools may query. */
+    /** Creates a widget with the given provider and the default budget. */
     private InsightWidget widget(WidgetType type, LlmProvider model) {
         return widget(type, model, budget);
     }
 
-    /** A widget with the given model, whose questions the given budget admits. */
+    /**
+     * Creates a widget with the given provider and budget and attaches it to the UI. A widget that is not attached
+     * does not apply a response.
+     */
     private InsightWidget widget(WidgetType type, LlmProvider model, AiBudget admitting) {
         var widget = new InsightWidget(
                 type,
@@ -161,8 +165,9 @@ class InsightWidgetTest {
     }
 
     /**
-     * The model of a widget's provider, with the widget's tools as its chat client has them: a scripted model gets them
-     * to call, and so do the models {@link #answering} hands each turn to.
+     * Replaces {@code LlmProviders.forChat} in these tests. Gives the widget's tool object to a scripted provider, so
+     * that the provider can call {@code name_widget}. Returns any other provider unchanged and stores the tool object
+     * for {@link #answering}.
      */
     private LlmProvider withTools(LlmProvider model, Object tools) {
         widgetTools = tools;
@@ -173,7 +178,7 @@ class InsightWidgetTest {
         return new JdbcQueryExecutor(() -> new JdbcTemplate(weekly), new PackData());
     }
 
-    /** The model's call of the naming tool, as it names the widget during a turn. */
+    /** Returns a scripted call of the {@code name_widget} tool. */
     private static ToolCall named(String title, String description) {
         return new ToolCall("name_widget", "{\"title\":\"" + title + "\",\"description\":\"" + description + "\"}");
     }
@@ -196,7 +201,7 @@ class InsightWidgetTest {
                 .getConfiguration();
     }
 
-    /** The line over the widget's chat that says what the widget contains. */
+    /** Returns the intro text above the widget's chat messages. */
     private static String introOf(InsightWidget widget) {
         return widget.chat()
                 .getChildren()
@@ -207,15 +212,14 @@ class InsightWidgetTest {
                 .orElseThrow();
     }
 
-    /** Vaadin Charts draws with Highcharts' own light theme unless styled mode is on; the demo's CSS colours the chart. */
+    /** In styled mode, the demo's CSS styles the chart. Without it, Vaadin Charts uses the Highcharts theme. */
     @Test
-    void aChartIsDrawnInTheThemesColours() {
+    void enablesStyledModeForCharts() {
         assertThat(chartOf(widget(WidgetType.CHART)).getChart().getStyledMode()).isTrue();
     }
 
-    /** Several series are told apart by a legend; one series needs none, the widget's title names it. */
     @Test
-    void aChartHasALegendExactlyWhenItHasSeveralSeries() {
+    void showsLegendOnlyForSeveralSeries() {
         var perCountry = widget(
                 WidgetType.CHART,
                 new ScriptedProvider(
@@ -240,9 +244,9 @@ class InsightWidgetTest {
         assertThat(chartOf(finland).getLegend().getEnabled()).isFalse();
     }
 
-    /** The legend follows the number of series unless the user asked for it or against it, which the model then set. */
+    /** The model sets the legend when the user asks to show or hide it. The widget's default must not replace it. */
     @Test
-    void aLegendTheUserAskedForOrAgainstIsKept() {
+    void keepsLegendSettingOfModel() {
         var perCountry = "{\"queries\":[\"SELECT country AS _series, wk AS category, n AS amount FROM weekly\"]}";
         var finland = "{\"queries\":[\"SELECT wk AS category, n AS amount FROM weekly WHERE country = 'Finland'\"]}";
         var hidden = widget(
@@ -269,9 +273,8 @@ class InsightWidgetTest {
         assertThat(chartOf(shown).getLegend().getEnabled()).isTrue();
     }
 
-    /** The rows are the model's answer, not a list to pick from. */
     @Test
-    void aGridsRowsCannotBeSelected() {
+    void disablesRowSelectionInGrid() {
         var grid = widget(WidgetType.GRID)
                 .getContent()
                 .getChildren()
@@ -282,9 +285,9 @@ class InsightWidgetTest {
         assertThat(((Grid<?>) grid).getSelectionModel()).isInstanceOf(GridNoneSelectionModel.class);
     }
 
-    /** Highcharts would print "Values" beside an axis nobody titled; the model's own title for it is kept. */
+    /** Highcharts labels a y-axis without a title "Values", so the widget sets an empty title. */
     @Test
-    void aChartsYAxisIsUntitledUnlessTheModelTitledIt() {
+    void clearsYAxisTitleUnlessModelSetOne() {
         var query = "{\"queries\":[\"SELECT wk AS category, SUM(n) AS amount FROM weekly GROUP BY wk\"]}";
         var untitled = widget(
                 WidgetType.CHART, new ScriptedProvider("Orders.", new ToolCall("update_chart_data_source", query)));
@@ -304,9 +307,9 @@ class InsightWidgetTest {
         assertThat(chartOf(titled).getyAxis().getTitle().getText()).isEqualTo("Orders");
     }
 
-    /** The widget carries the title, so a title the model gives the chart itself is taken off after every turn. */
+    /** The widget's header shows the title, so the chart must not repeat it. */
     @Test
-    void aTitleTheModelGivesTheChartIsTakenOffAgain() {
+    void removesChartTitleSetByModel() {
         var titling = widget(
                 WidgetType.CHART,
                 new ScriptedProvider(
@@ -326,7 +329,7 @@ class InsightWidgetTest {
     }
 
     @Test
-    void aQuestionGoesToTheModelWithTheDemosInstructionsAndTheDemosDate() {
+    void sendsQuestionWithSystemPromptAndDemoDate() {
         var widget = widget(WidgetType.GRID);
 
         widget.ask("Late shipments last month");
@@ -337,7 +340,7 @@ class InsightWidgetTest {
                     .contains("name_widget")
                     .contains("Never state a number")
                     .contains("This widget is a table and stays one");
-            // the session context, which the providers add to the user message for the model
+            // The session context comes from withMetadata(DemoClock::sessionContext).
             assertThat(request.sessionContext())
                     .contains("Current date and time: 2026-09-07T")
                     .contains("(Monday, Europe/Helsinki)");
@@ -352,12 +355,9 @@ class InsightWidgetTest {
         assertThat(introOf(widget)).isEqualTo("Shipments after the promised date.");
     }
 
-    /**
-     * Every question is admitted by the budget before it is a request: one over it is answered by the chat with the
-     * reason, and nothing reaches the model.
-     */
+    /** The budget allows one question per day. The chat shows the rejection reason for the second question. */
     @Test
-    void aQuestionOverTheBudgetIsAnsweredByTheChatAndNeverReachesTheModel() {
+    void rejectsQuestionOverBudgetInChat() {
         var widget = widget(WidgetType.GRID, model, Budgets.withAddress(new Address(1, 3)));
 
         widget.ask("Late shipments last month");
@@ -372,9 +372,12 @@ class InsightWidgetTest {
         assertThat(progressOf(widget).isVisible()).isFalse();
     }
 
-    /** A turn holds one of its caller's slots while it runs, and gives it back when it ends, answered or failed. */
+    /**
+     * The budget allows one concurrent request per IP address. The second question of each widget is sent only if the
+     * first request no longer counts as running.
+     */
     @Test
-    void aTurnGivesItsSlotBackWhenItEndsAnsweredOrFailed() {
+    void releasesBudgetSlotAfterResponseOrFailure() {
         var oneAtATime = Budgets.withAddress(new Address(120, 1));
         var answered = widget(WidgetType.GRID, model, oneAtATime);
         answered.ask("Late shipments last month");
@@ -401,12 +404,8 @@ class InsightWidgetTest {
         assertThat(failing.requests()).hasSize(2);
     }
 
-    /**
-     * Every question is a paid model call, so a widget's chat takes a sentence or two: a longer question is answered by
-     * the chat and never reaches the model, and one at the cap is asked.
-     */
     @Test
-    void aQuestionOverTheCapIsAnsweredByTheChatAndNeverReachesTheModel() {
+    void rejectsQuestionOverLengthLimitInChat() {
         var widget = widget(WidgetType.GRID);
 
         widget.ask("x".repeat(501));
@@ -427,15 +426,14 @@ class InsightWidgetTest {
     }
 
     @Test
-    void aChartWidgetIsToldItIsAChart() {
+    void tellsModelThatWidgetIsChart() {
         widget(WidgetType.CHART).ask("Orders per month");
 
         assertThat(model.requests().getFirst().systemPrompt()).contains("This widget is a chart and stays one");
     }
 
-    /** The reply shows as written, and a turn in which the model does not name the widget leaves its name as it was. */
     @Test
-    void aTurnWithoutANewNameLeavesTheNameAsItWas() {
+    void keepsTitleWhenModelDoesNotRename() {
         answers.add(new ScriptedProvider("Here they are.", named("Open claims", "Claims not yet resolved.")));
         answers.add(new ScriptedProvider("Sorted."));
         var widget = widget(WidgetType.GRID, answering);
@@ -450,11 +448,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A widget runs its query again on the connection its provider gives at that moment, as after a change of the
-     * country filter, and asks the model nothing.
+     * The query executor gets its connection for each query. A change of the country filter reaches a widget in this
+     * way.
      */
     @Test
-    void aRerunRunsTheQueryAgainOnTheConnectionOfTheMoment() {
+    void rerunUsesCurrentConnectionWithoutAiRequest() {
         var finland = new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.H2)
                 .setName("insightwidgettest-finland")
@@ -487,9 +485,8 @@ class InsightWidgetTest {
         }
     }
 
-    /** The model is asked not to select raw ids; the widget hides any that come anyway, and shows the rest. */
     @Test
-    void rawIdColumnsAreHiddenAndTheOthersShown() {
+    void hidesRawIdColumns() {
         var widget = widget(
                 WidgetType.GRID,
                 new ScriptedProvider(
@@ -516,11 +513,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A turn that fails ends the wait and leaves the widget as it was. The error notification is only on the page
-     * when Flow writes a response; the manual cases check it.
+     * The test does not check the error notification, because Flow adds a notification to the UI only just before it
+     * writes a response.
      */
     @Test
-    void aFailedTurnEndsTheWaitAndLeavesTheWidgetAsItWas() {
+    void failedRequestHidesProgressAndKeepsTitle() {
         answers.add(new ScriptedProvider(
                 "Shipments after the date.", named("Late shipments", "Shipments after the date.")));
         answers.add(request -> Flux.error(new IllegalStateException("401: Incorrect API key provided")));
@@ -534,7 +531,7 @@ class InsightWidgetTest {
         assertThat(widget.description()).isEqualTo("Shipments after the date.");
     }
 
-    /** A model that answers when the test says so. */
+    /** A provider that completes its response when the test calls {@link #answer}. */
     private static final class Waiting implements LlmProvider {
         private final Sinks.Many<String> answer = Sinks.many().unicast().onBackpressureBuffer();
 
@@ -553,12 +550,9 @@ class InsightWidgetTest {
         }
     }
 
-    /**
-     * While a turn runs, the widget shows the wait with its progress bar, where the answer will appear, and the chat's
-     * input stays enabled, so it keeps the focus. The answer ends the wait.
-     */
+    /** The chat input stays enabled during a request, so it keeps the focus. */
     @Test
-    void whileATurnRunsTheWidgetShowsTheWaitAndTheInputStaysEnabled() {
+    void showsProgressAndKeepsInputEnabledDuringRequest() {
         var waiting = new Waiting();
         var widget = widget(WidgetType.GRID, waiting);
 
@@ -572,7 +566,6 @@ class InsightWidgetTest {
         assertThat(progressOf(widget).isVisible()).isFalse();
     }
 
-    /** The bar that shows the wait on the widget itself, where the answer will appear. */
     private static ProgressBar progressOf(InsightWidget widget) {
         return (ProgressBar) widget.getContent()
                 .getChildren()
@@ -581,9 +574,8 @@ class InsightWidgetTest {
                 .orElseThrow();
     }
 
-    /** A turn that ends after its widget left the page has no widget to change, and nothing fails. */
     @Test
-    void aTurnThatEndsAfterItsWidgetLeftChangesNothing() {
+    void ignoresResponseForDetachedWidget() {
         var waiting = new Waiting();
         var widget = widget(WidgetType.GRID, waiting);
         widget.ask("Late shipments last month");
@@ -595,7 +587,7 @@ class InsightWidgetTest {
         assertThat(widget.description()).isEmpty();
     }
 
-    /** A saved chat as the orchestrator keeps it: the question and the model's reply. */
+    /** Returns a saved chat with one question and its response. */
     private static List<ChatMessage> savedChat() {
         var asked = LocalDateTime.of(2026, 9, 7, 9, 11, 20)
                 .atZone(DemoClock.CLOCK.getZone())
@@ -606,11 +598,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A saved widget comes back with its chat, shown the way the live one was; a follow-up continues it, and the chat
-     * saved next time holds both. The model remembers the saved turns through its provider.
+     * Checks the chat and the history that the widget saves next. The test provider ignores restored messages, so the
+     * test does not check the conversation history that a model receives.
      */
     @Test
-    void aSavedWidgetsChatIsShownAndContinued() {
+    void restoresSavedChatAndContinuesIt() {
         answers.add(new ScriptedProvider("Grouped by carrier.", named("Late shipments by carrier", "Per carrier.")));
         var widget = new InsightWidget(
                 WidgetType.GRID,
@@ -637,9 +629,8 @@ class InsightWidgetTest {
                         "Late shipments last month", "Counted per week.", "And by carrier", "Grouped by carrier.");
     }
 
-    /** A question whose turn failed is not saved with the chat. */
     @Test
-    void aQuestionThatGotNoReplyIsNotSaved() {
+    void leavesQuestionWithoutResponseOutOfHistory() {
         answers.add(new ScriptedProvider("Shipments after the date."));
         answers.add(request -> Flux.error(new IllegalStateException("429: Rate limit reached")));
         var widget = widget(WidgetType.GRID, answering);
@@ -655,11 +646,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * The components stamp a chat message with the system clock; the widget dates it on the dataset's day, at the
-     * time it was written, in the chat and in what is saved, as the seeded chats are dated.
+     * Vaadin's AI components create a chat message with the time of the system clock. The widget moves it to the
+     * demo's date, in the chat and in the saved history.
      */
     @Test
-    void theChatIsDatedOnTheDatasetsDay() {
+    void movesChatTimestampsToDemoDate() {
         var widget = widget(WidgetType.GRID);
 
         widget.ask("Late shipments last month");
@@ -675,12 +666,8 @@ class InsightWidgetTest {
                 .containsOnly(LocalDate.of(2026, 9, 7));
     }
 
-    /**
-     * Every turn goes to the activity log: the question, what the model could see, its answer, and the query it
-     * proposed.
-     */
     @Test
-    void aChartsTurnIsRecordedWithTheQueriesTheModelProposed() {
+    void logsChartRequestWithQuery() {
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(7L);
         var widget = widget(
                 WidgetType.CHART,
@@ -703,11 +690,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A new chart's first turn proposes its queries and the settings the model chose, without the number Vaadin Charts
-     * gives every axis.
+     * The logged configuration has only the settings that the model made. It leaves out defaults of Vaadin Charts,
+     * such as the number that every axis gets.
      */
     @Test
-    void aNewChartsFirstTurnIsRecordedWithItsQueriesAndTheModelsSettings() {
+    void logsFirstChartRequestWithQueryAndModelSettings() {
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(11L);
         var query = "SELECT wk AS category, SUM(n) AS amount FROM weekly GROUP BY wk";
         var widget = widget(
@@ -729,12 +716,12 @@ class InsightWidgetTest {
     }
 
     /**
-     * A turn that only changes how a saved chart is drawn proposes the settings it changed, not the queries it left as
-     * they were. A dashboard the user saved keeps the chart's styled mode, which the change of type resets in what the
-     * model reads; the model did not choose that, and the widget keeps the chart itself in styled mode.
+     * The request changes only the chart type, so the log must not contain the unchanged query. The saved
+     * configuration has styled mode on, as in a dashboard that the user saved. The log must not report styled mode as
+     * a change either, because the model did not set it.
      */
     @Test
-    void aChartsTurnThatChangesItsLookAloneIsRecordedWithTheConfiguration() {
+    void logsOnlyChartSettingsThatModelChanged() {
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(9L);
         var widget = widget(
                 WidgetType.CHART,
@@ -753,9 +740,8 @@ class InsightWidgetTest {
         assertThat(JSON.readTree(proposal.getValue())).isEqualTo(JSON.readTree("{\"chart\":{\"type\":\"line\"}}"));
     }
 
-    /** A turn that leaves a chart as it was proposes nothing, and the log keeps the model's answer. */
     @Test
-    void aChartsTurnThatChangesNothingIsRecordedWithItsAnswer() {
+    void logsOnlyResponseWhenChartIsUnchanged() {
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(10L);
         var query = "SELECT wk AS category, SUM(n) AS amount FROM weekly GROUP BY wk";
         var widget = widget(
@@ -771,7 +757,7 @@ class InsightWidgetTest {
     }
 
     @Test
-    void aTablesTurnIsRecordedWithTheQueryTheModelProposed() {
+    void logsGridRequestWithQuery() {
         when(log.asked(any(), any(), anyString(), anyString())).thenReturn(8L);
         var widget = widget(
                 WidgetType.GRID,
@@ -784,9 +770,9 @@ class InsightWidgetTest {
         verify(log).proposed(8L, "SELECT order_number FROM orders");
     }
 
-    /** A refused question never reaches the model; the log keeps the rule, and as much of it as a question may have. */
+    /** The log keeps the first 500 characters of a rejected question and the rejection reason. */
     @Test
-    void aQuestionOverTheCapIsRecordedAsRefusedWithItsRule() {
+    void logsRejectedQuestionWithReason() {
         var widget = widget(WidgetType.GRID);
 
         widget.ask("x".repeat(Budgets.DEFAULTS.maxQuestionLength() + 100));
@@ -801,11 +787,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A question typed into the chat is dated the same way, and so is one the chat refuses for its length, which never
-     * becomes a turn: every message of the chat reads as written on the dataset's day.
+     * Covers questions from the chat input and rejected questions. A rejected question starts no AI request, but the
+     * chat still shows the question and the rejection reason.
      */
     @Test
-    void aTypedQuestionAndARefusedOneAreDatedOnTheDatasetsDayToo() {
+    void movesTimestampsOfTypedAndRejectedQuestionsToDemoDate() {
         var widget = widget(WidgetType.GRID);
         var input = widget.chat().messageInput();
 
@@ -821,12 +807,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A visitor far from Helsinki reads the chat on the dataset's day too, at their own time of day. The two zones lie
-     * 14 hours behind Helsinki and 11 ahead, so a chat dated in Helsinki's zone would read another day in one of them,
-     * whatever the hour the test runs.
+     * The two time zones are 14 hours behind Helsinki and 11 hours ahead of it. Timestamps on the demo's date in the
+     * Helsinki time zone would show another date in one of them, at any time of day that the test runs.
      */
     @Test
-    void theChatIsDatedOnTheDatasetsDayInTheVisitorsTimeZone() {
+    void usesBrowserTimeZoneForChatTimestamps() {
         for (var zone : List.of(ZoneId.of("Pacific/Pago_Pago"), ZoneId.of("Pacific/Kiritimati"))) {
             TestUi.inTimeZone(ui, zone.getId());
             var widget = widget(WidgetType.GRID, new ScriptedProvider("Shipments after the promised date."));
@@ -846,9 +831,8 @@ class InsightWidgetTest {
         }
     }
 
-    /** Every answered turn tells the view, which then offers to save; a failed turn changed nothing and does not. */
     @Test
-    void anAnsweredTurnTellsTheViewAndAFailedOneDoesNot() {
+    void callsChangeListenerOnlyAfterSuccessfulResponse() {
         answers.add(new ScriptedProvider("Shipments after the date."));
         answers.add(request -> Flux.error(new IllegalStateException("429: Rate limit reached")));
         var changes = new ArrayList<InsightWidget>();
@@ -861,18 +845,16 @@ class InsightWidgetTest {
         assertThat(changes).containsExactly(widget);
     }
 
-    /** A widget that has shown no result has nothing to save; the view leaves it out. */
     @Test
-    void aWidgetWithoutAResultHasNoState() {
+    void hasNoStateBeforeFirstResult() {
         assertThat(widget(WidgetType.GRID, new ScriptedProvider("unused")).state())
                 .isNull();
         assertThat(widget(WidgetType.CHART, new ScriptedProvider("unused")).state())
                 .isNull();
     }
 
-    /** A saved widget's chat says what the widget was saved to contain, until the model says otherwise. */
     @Test
-    void aSavedWidgetsChatSaysWhatItWasSavedToContain() {
+    void showsDescriptionAboveChat() {
         var widget = widget(WidgetType.GRID, new ScriptedProvider("unused"));
 
         widget.setDescription("Every order.");
@@ -880,9 +862,8 @@ class InsightWidgetTest {
         assertThat(introOf(widget)).isEqualTo("Every order.");
     }
 
-    /** A saved table runs its query again on the widget's connection, and hides the raw ids as a live one does. */
     @Test
-    void aSavedTableRunsItsQueryAgain() {
+    void restoresGridFromSavedState() {
         var widget = widget(WidgetType.GRID, new ScriptedProvider("unused"));
 
         widget.restore("SELECT id, order_number AS \"Order\" FROM orders", "{\"colspan\":2,\"rowspan\":3}");
@@ -897,9 +878,8 @@ class InsightWidgetTest {
                         "SELECT id, order_number AS \"Order\" FROM orders", "{\"colspan\":2,\"rowspan\":3}"));
     }
 
-    /** A chart drawn from two queries, a series each, comes back from its state with both. */
     @Test
-    void aChartOfTwoQueriesComesBackWithBoth() {
+    void restoresChartWithTwoQueries() {
         var saved = widget(
                 WidgetType.CHART,
                 new ScriptedProvider(
@@ -918,9 +898,9 @@ class InsightWidgetTest {
         assertThat(chartOf(restored).getSeries()).hasSize(2);
     }
 
-    /** A saved table whose query fails on the way back keeps it, so that saving the dashboard does not drop it. */
+    /** Without the kept query, the widget would have no state, and the next save would drop it from the dashboard. */
     @Test
-    void aSavedTableWhoseQueryFailedKeepsIt() {
+    void keepsQueryOfRestoredGridWhenQueryFails() {
         var widget = widget(WidgetType.GRID, new ScriptedProvider("unused"));
 
         widget.restore("SELECT order_number FROM no_such_table", null);
@@ -931,9 +911,9 @@ class InsightWidgetTest {
                         "SELECT order_number FROM no_such_table", "{\"colspan\":1,\"rowspan\":1}"));
     }
 
-    /** A chart saved without a look, as the seeded ones are, is drawn as columns by the widget's rules. */
+    /** The charts of the seeded dashboards have no saved configuration. */
     @Test
-    void aSavedChartWithoutALookIsDrawnAsColumns() {
+    void restoresChartWithoutConfigurationAsColumnChart() {
         var widget = widget(WidgetType.CHART, new ScriptedProvider("unused"));
 
         widget.restore("SELECT wk AS category, n AS amount FROM weekly WHERE country = 'Finland'", null);
@@ -948,11 +928,11 @@ class InsightWidgetTest {
     }
 
     /**
-     * A chart's state carries its queries, its look and its size, and a widget restored from it draws the same chart.
-     * The legend the widget had set is still the widget's, so it follows the series when a follow-up changes them.
+     * The follow-up question checks the legend after a restore. The saved state records that the widget set the
+     * legend, so the legend must still follow the number of series.
      */
     @Test
-    void aChartComesBackFromItsStateAsItWasSaved() {
+    void restoresChartFromSavedState() {
         var saved = widget(
                 WidgetType.CHART,
                 new ScriptedProvider(

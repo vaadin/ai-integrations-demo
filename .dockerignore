@@ -1,4 +1,4 @@
-# Only the sources reach the build; build output, tests and local files stay out
+# Only pom.xml and src/main go into the Docker build context. Build output, tests and local files stay out.
 *
 !pom.xml
 !src/main

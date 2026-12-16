@@ -11,7 +11,7 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.ui.components.DataTable;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 
-/** The sales orders of the signed-in user's region, newest first, read-only. */
+/** Lists the sales orders in the region of the selected demo user, newest first. The view is read-only. */
 @Route("orders")
 @PageTitle("Orders")
 @Menu(title = "Orders", order = 3, icon = "icons/truck.svg")

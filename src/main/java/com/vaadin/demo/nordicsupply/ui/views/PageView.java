@@ -5,8 +5,8 @@ import com.vaadin.flow.component.html.Main;
 import com.vaadin.demo.nordicsupply.ui.components.PageHeading;
 
 /**
- * A page of the back office: the document's {@code main} landmark, filling the content area, with the heading every
- * page carries at its top. A view extends it and adds its content after the heading.
+ * The base class of all views. It is the {@code main} landmark of the page and starts with a {@link PageHeading}. A
+ * view adds its content below the heading.
  */
 public abstract class PageView extends Main {
 
@@ -18,7 +18,7 @@ public abstract class PageView extends Main {
         add(heading);
     }
 
-    /** The page's heading, where a view puts its own actions. */
+    /** Returns the page heading, so that a view can add its actions to it. */
     protected PageHeading heading() {
         return heading;
     }

@@ -16,7 +16,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.vaadin.demo.nordicsupply.ai.budget.Caller;
 
-/** The limit counts per address key, in a window that starts with the first message. */
 @ExtendWith(OutputCaptureExtension.class)
 class FeedbackLimitTest {
 
@@ -34,7 +33,7 @@ class FeedbackLimitTest {
     }
 
     @Test
-    void anAddressIsRefusedAtItsLimit(CapturedOutput output) {
+    void rejectsAddressAtLimitAndLogsOnlySessionId(CapturedOutput output) {
         admitted(VISITOR, FeedbackLimit.MESSAGES_PER_ADDRESS);
 
         assertThat(limit.admit(VISITOR)).isFalse();
@@ -49,7 +48,7 @@ class FeedbackLimitTest {
     }
 
     @Test
-    void theWindowEndsAnHourAfterTheFirstMessage() {
+    void windowEndsOneHourAfterFirstMessage() {
         admitted(VISITOR, 1);
         clock.advance(Duration.ofMinutes(50));
         admitted(VISITOR, FeedbackLimit.MESSAGES_PER_ADDRESS - 1);
@@ -64,7 +63,7 @@ class FeedbackLimitTest {
     }
 
     @Test
-    void twoIPv6AddressesInOneSlash64ShareACount() {
+    void ipv6AddressesInSameSlash64ShareLimit() {
         admitted(new Caller(UUID.randomUUID(), "2001:db8:1:2:aaaa::1"), FeedbackLimit.MESSAGES_PER_ADDRESS);
 
         assertThat(limit.admit(new Caller(UUID.randomUUID(), "2001:db8:1:2:bbbb::2")))
@@ -73,7 +72,7 @@ class FeedbackLimitTest {
                 .isTrue();
     }
 
-    /** A clock the test moves forward. */
+    /** A clock that the test advances manually. */
     private static final class TestClock extends Clock {
         private Instant now = Instant.parse("2026-11-17T10:00:00Z");
 

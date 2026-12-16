@@ -13,18 +13,17 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
- * Images as bytes and back: the pages the example documents are painted as, encoded for the model and the screen,
- * and the size of an image the customer sent, which the assistant is told so that it can place its source
- * rectangles on it.
+ * Encodes images as PNG or JPEG and reads the size of an encoded image. The demo uses the encoders for the generated
+ * example documents and for the PDF pages that the attachment viewer renders.
  */
 public final class Images {
 
     private Images() {}
 
     /**
-     * An image as PNG bytes, for screenshots and rendered pages.
+     * Encodes an image as PNG. The demo uses PNG for screenshots and rendered PDF pages.
      *
-     * @throws UncheckedIOException when the image writer fails, which an in-memory stream never does
+     * @throws UncheckedIOException when the image writer fails. This is not expected with an in-memory stream.
      */
     public static byte[] png(BufferedImage image) {
         var out = new ByteArrayOutputStream();
@@ -37,9 +36,9 @@ public final class Images {
     }
 
     /**
-     * An image as JPEG bytes at the given quality, for photographs.
+     * Encodes an image as JPEG with the given compression quality. The demo uses JPEG for photographs.
      *
-     * @throws UncheckedIOException when the image writer fails, which an in-memory stream never does
+     * @throws UncheckedIOException when the image writer fails. This is not expected with an in-memory stream.
      */
     public static byte[] jpeg(BufferedImage image, float quality) {
         var writer = ImageIO.getImageWritersByFormatName("jpeg").next();
@@ -58,7 +57,10 @@ public final class Images {
         return out.toByteArray();
     }
 
-    /** The width and height of an image, or empty when the bytes are not an image the JDK can read. */
+    /**
+     * Returns the width and height of an encoded image, or empty when the JDK cannot read the bytes as an image. The
+     * claims view adds the size of an attached image to the prompt, so that the model can report positions on it.
+     */
     public static Optional<Dimension> size(byte[] image) {
         try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(image))) {
             var readers = ImageIO.getImageReaders(in);

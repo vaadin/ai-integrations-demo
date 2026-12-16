@@ -13,10 +13,12 @@ import com.vaadin.demo.nordicsupply.data.ActivityLog;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
 /**
- * One visit to the demo, the session of one browser, and the id its rows in the activity log and its events in the
- * usage log are filed under: random, and never the session's own. A visit reads only its own rows in the activity log,
- * and they are deleted when its session ends; the usage log records that it started. Not serializable, like
- * {@link CurrentUser}.
+ * One visit to the demo. A visit is one browser session (a Vaadin session) and has a random id. The activity log and
+ * the usage log store this id with their entries. They never store the id of the Vaadin or HTTP session.
+ * <p>
+ * A user sees only the activity log rows of their own visit, and these rows are deleted when the session ends. The
+ * usage log records the start of each visit. This bean is not serializable, which matters only for session
+ * replication.
  */
 @Component
 @VaadinSessionScope
@@ -35,23 +37,32 @@ public class Visit {
         return id;
     }
 
-    /** Who writes to the activity log in this visit while the given employee is signed in. */
+    /**
+     * Returns the author of the activity log entries that are written in this visit while the given demo user is
+     * selected.
+     */
     public ActivityLog.Author as(int userId) {
         return new ActivityLog.Author(id, userId);
     }
 
-    /** The turns of one orchestrator of the given view in this visit, while the given employee is signed in. */
+    /**
+     * Creates a {@link TurnLog} that writes the AI requests of one orchestrator in the given view to the activity log,
+     * for this visit and the given demo user.
+     */
     public TurnLog turns(int userId, ActivityView view) {
         return new TurnLog(log, as(userId), view);
     }
 
-    /** The session has started with its first page, whichever it is: the visit is recorded. */
+    /**
+     * Records the start of the visit in the usage log. Spring calls this method when it creates the bean, which
+     * happens on the first page that the session opens.
+     */
     @PostConstruct
     void started() {
         usage.visitStarted(id);
     }
 
-    /** The session has ended: its rows in the activity log go with it. */
+    /** Deletes the rows of the visit from the activity log. Spring calls this method when the session ends. */
     @PreDestroy
     void ended() {
         log.forget(id);

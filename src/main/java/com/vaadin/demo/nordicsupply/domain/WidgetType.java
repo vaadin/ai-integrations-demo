@@ -1,6 +1,9 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** What a Dashboard widget shows: the rows of a query, or a chart drawn from them. A widget keeps its kind. */
+/**
+ * The type of a dashboard widget. A {@code GRID} shows the rows of a query, a {@code CHART} draws a chart from them.
+ * A widget cannot change its type.
+ */
 public enum WidgetType {
     GRID,
     CHART

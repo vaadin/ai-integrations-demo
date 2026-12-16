@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.domain.WidgetType;
 
-/** The prompt sends a question with the kind of widget chosen, and suggests questions that fit that kind to send. */
 class QueryPanelTest {
 
     private record Asked(String question, WidgetType kind) {}
@@ -29,7 +28,7 @@ class QueryPanelTest {
             (question, kind) -> asked.add(new Asked(question, kind)));
 
     @Test
-    void aQuestionIsSentTrimmedWithTheKindChosenAndTheFieldCleared() {
+    void sendsTrimmedQuestionWithTypeAndClearsField() {
         question().setValue("  Late shipments last month  ");
 
         send().click();
@@ -39,7 +38,7 @@ class QueryPanelTest {
     }
 
     @Test
-    void anEmptyQuestionSendsNothing() {
+    void doesNotSendBlankQuestion() {
         question().setValue("   ");
 
         send().click();
@@ -47,9 +46,8 @@ class QueryPanelTest {
         assertThat(asked).isEmpty();
     }
 
-    /** A chart is the default: it is what a question about "by week" or "by carrier" is usually after. */
     @Test
-    void theKindIsAChartByDefaultAndCanBeATable() {
+    void usesChartByDefaultAndSendsSelectedType() {
         assertThat(kind().getValue()).isEqualTo(WidgetType.CHART);
 
         kind().setValue(WidgetType.GRID);
@@ -59,15 +57,14 @@ class QueryPanelTest {
         assertThat(asked).containsExactly(new Asked("Claims", WidgetType.GRID));
     }
 
-    /** The kinds read as "Render as" offers them: a chart, and a grid in the analyst's word, a table. */
     @Test
-    void theKindsReadChartAndTable() {
+    void labelsTypesChartAndTable() {
         assertThat(kind().getListDataView().getItems().map(kind().getItemLabelGenerator()))
                 .containsExactly("Chart", "Table");
     }
 
     @Test
-    void theSuggestionsFollowTheKind() {
+    void showsSuggestionsForSelectedType() {
         assertThat(chips()).extracting(Button::getText).containsExactly("Orders per month", "Open claims by type");
 
         kind().setValue(WidgetType.GRID);
@@ -75,12 +72,9 @@ class QueryPanelTest {
         assertThat(chips()).extracting(Button::getText).containsExactly("Claims open over 7 days");
     }
 
-    /**
-     * Every question sent is a paid model call, so a suggestion only fills in the question, in place of what was
-     * typed: the user reads it, may change it, and sends it.
-     */
+    /** Every sent question is a paid model request, so a click on a suggestion must not send it. */
     @Test
-    void aSuggestionFillsInTheQuestionAndAsksNothingUntilItIsSent() {
+    void suggestionReplacesQuestionWithoutSending() {
         question().setValue("Late shipments");
 
         chips().getFirst().click();
@@ -93,9 +87,8 @@ class QueryPanelTest {
         assertThat(asked).containsExactly(new Asked("Orders per month", WidgetType.CHART));
     }
 
-    /** "Render as" decides the kind when the question is sent, so a suggestion can be sent as either. */
     @Test
-    void aSuggestionIsAskedAsTheKindChosenWhenItIsSent() {
+    void sendsSuggestionWithTypeSelectedAtSendTime() {
         chips().getFirst().click();
         kind().setValue(WidgetType.GRID);
 
@@ -104,18 +97,14 @@ class QueryPanelTest {
         assertThat(asked).containsExactly(new Asked("Orders per month", WidgetType.GRID));
     }
 
-    /** Every question is a paid model call, so the field takes a sentence or two and no more. */
     @Test
-    void aQuestionStopsAtFiveHundredCharacters() {
+    void setsMaxLengthOfQuestionField() {
         assertThat(question().getMaxLength()).isEqualTo(500);
     }
 
-    /**
-     * The cap holds on the server too, whatever a client sends: a longer question is not asked and stays in the field,
-     * which says why, for the user to shorten it. One at the cap is asked.
-     */
+    /** The server checks the length too, because a modified client can send a longer question. */
     @Test
-    void aQuestionOverTheCapStaysInTheFieldWithAMessageAndIsNotAsked() {
+    void keepsQuestionOverLengthLimitInFieldWithError() {
         question().setValue("x".repeat(501));
         send().click();
 
@@ -139,7 +128,7 @@ class QueryPanelTest {
                 .orElseThrow();
     }
 
-    /** The arrow beside the question: the one button that is not a suggestion. */
+    /** Returns the send button. It is the only button that is not a suggestion. */
     private Button send() {
         return descendants()
                 .filter(Button.class::isInstance)

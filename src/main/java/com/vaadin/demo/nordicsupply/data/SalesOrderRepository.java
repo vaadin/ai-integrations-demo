@@ -13,10 +13,10 @@ import org.springframework.data.repository.query.Param;
 
 import com.vaadin.demo.nordicsupply.domain.SalesOrder;
 
-/** Sales orders: the list view. */
+/** Reads sales orders for the Orders list view and for the claim form. */
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, Integer> {
 
-    /** Rows of the Orders list. */
+    /** A row of the Orders list view. */
     record Row(
             String orderNumber,
             String customer,
@@ -27,8 +27,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Integer>
             BigDecimal totalNet) {}
 
     /**
-     * The rows of the orders of customers in the given countries matching a {@link SearchTerms#like} term on number,
-     * customer or status; every such row for {@code ""}.
+     * Returns the orders of the customers in the given countries. {@code term} is a pattern from
+     * {@link SearchTerms#like} that is matched against the order number, the customer name and the status. An empty
+     * term matches every order.
      */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.SalesOrderRepository$Row(
@@ -41,8 +42,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Integer>
     Page<Row> search(@Param("term") String term, @Param("countries") List<String> countries, Pageable pageable);
 
     /**
-     * An order to choose from: its number, and what a message may name it by instead: when it was placed, the customer's
-     * own reference, when it was promised and last delivered, and its net value.
+     * An order as an option in the claim form. A customer message does not always contain the order number. The other
+     * fields help to match an order to the message: the order date, the customer's own reference, the promised
+     * delivery date, the time of the last delivery and the net total.
      */
     record Option(
             Integer id,
@@ -53,7 +55,10 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Integer>
             LocalDateTime lastDeliveredAt,
             BigDecimal totalNet) {}
 
-    /** The orders of one customer, newest first; the last delivery is {@code null} while none has arrived. */
+    /**
+     * Returns the orders of one customer, newest first. {@code lastDeliveredAt} is {@code null} when no shipment of
+     * the order is delivered yet.
+     */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.SalesOrderRepository$Option(
                 o.id, o.orderNumber, o.placedAt, o.customerReference, o.promisedDeliveryDate,

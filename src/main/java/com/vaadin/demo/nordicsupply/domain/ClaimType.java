@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** What the customer complains about. */
+/** The kind of problem that a claim reports. */
 public enum ClaimType {
     DAMAGED,
     MISSING_ITEMS,

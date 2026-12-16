@@ -23,18 +23,28 @@ import com.vaadin.demo.nordicsupply.data.ActivityLog;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
 /**
- * One orchestrator's turns in the activity log, so that its view need not write them: the view passes its hooks
- * through this, and each records its part. The request listener records the prompt as it goes out, the response
- * listener how the turn ended, and the controller's change listener, which the orchestrator calls just after the
- * response listener, what the model proposed. A prompt the request interceptor refuses never reaches the listeners,
- * so the interceptor's wrapper records the refusal.
- * <p>
- * One turn runs at a time, since the orchestrator ignores a prompt sent while one is under way. The request listener
- * runs on the UI thread, the response listener on whichever thread ends the turn.
+ * Writes the AI requests of one orchestrator to the activity log. A "turn" is one AI request, from the user's message
+ * to the end of the model's response. A view passes its orchestrator hooks through this class, so the view itself
+ * needs no logging code:
+ * <ul>
+ * <li>The request listener records the prompt when the request starts.</li>
+ * <li>The response listener records how the request ended: the response or the failure, the finish reason and the
+ * token usage.</li>
+ * <li>A change listener on the view's controller records what the model proposed, for example the query of a
+ * grid.</li>
+ * <li>The wrapper around the request interceptor records a rejected prompt. The orchestrator does not call the
+ * listeners for a prompt that the interceptor rejects.</li>
+ * </ul>
+ * Only one request runs at a time, because the orchestrator ignores a prompt while another request is in progress.
+ * The request listener runs on the UI thread. At the end of a request, the orchestrator calls the controller and the
+ * response listener in a {@code UI.access} task, which can run on another thread.
  */
 public class TurnLog {
 
-    /** As much of a refused prompt as the log keeps: what a question may have, since the longest are refused. */
+    /**
+     * Number of characters that the log keeps of a rejected prompt. It is the default maximum length of a question.
+     * A rejected prompt can be much longer, because prompts over the maximum length are rejected.
+     */
     private static final int KEPT_OF_A_REFUSED_PROMPT = 500;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -43,16 +53,19 @@ public class TurnLog {
     private final ActivityLog.Author author;
     private final ActivityView view;
 
-    /** The row of the latest turn, which the controller's report of what the model proposed completes. */
+    /** Id of the activity log row of the latest request. {@link #proposed} adds the model's proposal to that row. */
     private volatile Long turn;
 
-    /** Whether that turn has yet to end: a turn that fails in the interceptor ends without having been asked. */
+    /**
+     * Whether the latest request has started and not yet ended. When the interceptor throws, the orchestrator calls
+     * the response listener although the request never started. {@link #ended} ignores such a call.
+     */
     private volatile boolean underWay;
 
-    /** The chart this log watches, if it watches one. */
+    /** The chart controller that {@link #watch(ChartAiController)} registered, or {@code null}. */
     private ChartAiController chart;
 
-    /** That chart as the model could read it when the latest turn was asked, to tell what the turn changed. */
+    /** The state of that chart when the latest request started. It is used to find what the request changed. */
     private ChartReading chartAsAsked = ChartReading.NONE;
 
     public TurnLog(ActivityLog log, ActivityLog.Author author, ActivityView view) {
@@ -62,8 +75,9 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withRequestListener}: records the prompt as it goes out, with the names of its
-     * attachments and what else the view's model may read, and notes how a watched chart stands before the turn.
+     * Records the prompt of a request that starts, with the names of its attachments and the view's description of
+     * what the model can read. Also stores the state of a watched chart before the request changes it. Use it as the
+     * listener for {@code AiOrchestrator.Builder.withRequestListener}.
      */
     public void asked(RequestListener.RequestEvent event) {
         var prompt = event.getUserMessage();
@@ -79,8 +93,8 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withRequestListener}, around the view's own listener: records the prompt, then
-     * passes the event on.
+     * Wraps the view's own request listener for {@code AiOrchestrator.Builder.withRequestListener}. The returned
+     * listener records the prompt and then calls {@code next}.
      */
     public RequestListener asking(RequestListener next) {
         return event -> {
@@ -90,8 +104,8 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withResponseListener}, around the view's own listener: records how the turn
-     * ended, then passes the event on.
+     * Wraps the view's own response listener for {@code AiOrchestrator.Builder.withResponseListener}. The returned
+     * listener records how the request ended and then calls {@code next}.
      */
     public ResponseListener ending(ResponseListener next) {
         return event -> {
@@ -101,9 +115,11 @@ public class TurnLog {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withRequestInterceptor}, around the view's own rules: runs them, and records a
-     * prompt they refuse with the reason the chat gives, keeping the first 500 characters of it. A verdict the rules
-     * postpone is not followed; the demo's rules decide at once.
+     * Wraps the view's request interceptor for {@code AiOrchestrator.Builder.withRequestInterceptor}. The returned
+     * interceptor runs {@code rules}. When they reject the prompt, it records the first 500 characters of the prompt
+     * and the rejection message that the chat shows.
+     * <p>
+     * A rejection that the rules postpone is not recorded. The demo's rules always decide immediately.
      */
     public RequestInterceptor refusing(RequestInterceptor rules) {
         return event -> {
@@ -114,15 +130,15 @@ public class TurnLog {
         };
     }
 
-    /** Records what the model proposed in each turn of a table: the query the grid shows. */
+    /** Records the query that the model proposed for a grid, each time a request changes the grid's state. */
     public void watch(GridAiController controller) {
         controller.addStateChangeListener(state -> proposed(state.query()));
     }
 
     /**
-     * Records what the model proposed in each turn of a chart: what the turn changed of the chart as the model reads
-     * it, the queries it draws or the configuration it is drawn with, which holds none of the values. A turn that
-     * changed neither keeps its answer.
+     * Records what a request changed in a chart: the chart's queries, the configuration that the model set, or both.
+     * The configuration contains no data values. When a request changes neither, nothing is recorded and the log
+     * keeps the model's response for that request.
      */
     public void watch(ChartAiController controller) {
         chart = controller;
@@ -135,19 +151,22 @@ public class TurnLog {
     }
 
     /**
-     * Records what the model proposed in each turn of a form: the form as the AI left it, in the form's own words. The
-     * form filler reports each field a turn changed once the turn has ended.
+     * Records the content of a form after a request changed it. {@code form} returns that content as text. The form
+     * controller reports every changed field after the request has ended, and each report records the whole form.
      */
     public void watch(FormAiController controller, SerializableSupplier<String> form) {
         controller.addFieldValueChangeListener(event -> proposed(form.get()));
     }
 
-    /** Records a result a person kept from the AI's work, in the view's own words. */
+    /** Records that the user accepted a result of the AI. {@code what} describes the result. */
     public void applied(String what) {
         log.applied(author, view, what);
     }
 
-    /** The answer, or the kind of failure, never its message, which can quote the provider's account details. */
+    /**
+     * Records the response of the latest request, or the class name of its error. The error message is not recorded,
+     * because a provider's message can contain account details.
+     */
     void ended(ResponseListener.ResponseEvent event) {
         if (!underWay) {
             return;
@@ -165,7 +184,7 @@ public class TurnLog {
                 usage.map(ResponseMetadata.TokenUsage::outputTokens).orElse(null));
     }
 
-    /** What the model proposed in the latest turn. */
+    /** Records what the model proposed in the latest request. Does nothing before the first request. */
     void proposed(String proposal) {
         var latest = turn;
         if (latest != null) {
@@ -173,7 +192,7 @@ public class TurnLog {
         }
     }
 
-    /** A prompt a rule refused, and the rule. */
+    /** Records a rejected prompt and the rejection message. */
     void refused(String prompt, String rule) {
         log.refused(author, view, prompt, rule);
     }
@@ -187,15 +206,15 @@ public class TurnLog {
     }
 
     /**
-     * A chart as the model reads it back with the chart tools: its queries, and the configuration the model has set,
-     * without the series and categories the chart builds from the rows. A chart that has drawn nothing yet has no
-     * queries and a configuration with nothing set.
+     * The parts of a chart's state that the model can read with the chart tools: the queries, and the configuration
+     * that the model set. The series and categories that the chart builds from the rows are not part of it. A chart
+     * that shows nothing yet has no queries and a configuration in which nothing is set.
      */
     private record ChartReading(String queries, JsonNode configuration) {
 
         static final ChartReading NONE = new ChartReading("", json(unset()));
 
-        /** A configuration with nothing set but the x and the y axis every chart has, numbered by Vaadin Charts. */
+        /** Creates a configuration in which nothing is set. It has only the x axis and y axis that every chart has. */
         private static Configuration unset() {
             var configuration = new Configuration();
             configuration.getxAxis();
@@ -209,7 +228,10 @@ public class TurnLog {
                     : new ChartReading(String.join("\n\n", state.queries()), json(state.llmConfiguration()));
         }
 
-        /** What differs from the reading before: the queries, the settings indented to be read, both, or nothing. */
+        /**
+         * Returns what differs from an earlier reading: the queries, the changed settings as indented JSON, or both.
+         * Returns an empty string when nothing differs.
+         */
         String changedSince(ChartReading before) {
             var changed = new ArrayList<String>();
             if (!queries.equals(before.queries)) {
@@ -223,9 +245,9 @@ public class TurnLog {
         }
 
         /**
-         * The settings of a configuration that differ from those before it, in the form the model sends them and the
-         * chart merges into what it has. What every configuration holds before anything is set is left out: the model
-         * did not choose it.
+         * Returns the settings of {@code after} that differ from {@code before}, as nested JSON. The model sends
+         * settings in the same form, and the chart merges them into its configuration. A setting with the value that
+         * it has in {@code unset} is left out, because the model did not set it.
          */
         private static ObjectNode changed(JsonNode after, JsonNode before, JsonNode unset) {
             var changed = JSON.createObjectNode();

@@ -9,7 +9,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
-/** The database view of the price in force on the dataset's day, one row per product. */
+/**
+ * Maps the database view {@code product_current_prices}. The view has one row per product, with the list price that
+ * is valid on the dataset's date, 7 September 2026.
+ */
 @Entity
 @Table(name = "product_current_prices")
 @Immutable

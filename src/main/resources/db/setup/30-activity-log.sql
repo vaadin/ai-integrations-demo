@@ -1,6 +1,7 @@
--- The activity log is kept per visit. Everyone signs in as one of the same four employees, so a log kept per
--- employee would show one visitor's questions, and the customers' messages they had read, to every later visitor.
--- Each row names the visit that wrote it, a visit reads only its own rows, and they are deleted when its session
--- ends. An application with real accounts needs no such column: the signed-in user is the boundary.
+-- The activity log is stored per browser session. The code calls a session a "visit". The demo has no login, and
+-- every user selects one of the same four demo users. A log per demo user would show the questions of one user, and
+-- the customer messages that they read, to every later user. Each row has the id of the session that wrote it. A
+-- session reads only its own rows, and the rows are deleted when the session ends. An application with real accounts
+-- does not need this column, because it can filter the log by the authenticated user.
 ALTER TABLE activity_log ADD COLUMN visit_id UUID NOT NULL;
 CREATE INDEX ix_activity_log_visit ON activity_log (visit_id, occurred_at);

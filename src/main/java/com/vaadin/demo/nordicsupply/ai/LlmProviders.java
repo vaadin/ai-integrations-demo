@@ -20,16 +20,21 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 /**
- * Where the application meets the model: an {@link LlmProvider} for every orchestrator, built on a Spring AI
- * {@link ChatClient}. The client comes from Spring AI's auto-configured builder, so the model, its options and the
- * tool-call limits are set in {@code application.properties}, and the {@code local} profile can point it at an
- * OpenAI-compatible server. {@code new SpringAiLlmProvider(chatModel)} would be shorter, but builds a client of its
- * own that those properties do not reach.
+ * Creates the {@link LlmProvider}s that connect the orchestrators of Vaadin's AI components to the model. Every
+ * provider is a {@link SpringAiLlmProvider} that uses a Spring AI {@link ChatClient}.
  * <p>
- * The kit's provider keeps the model's memory of a chat, the last thirty messages, and an orchestrator restores a saved
- * chat into it with {@code withHistory}. A chat that goes on, such as a widget's, gets that memory from
- * {@link #forChat}; a form filled from one message after another has no such chat, and {@link #forSingleTurns} gives
- * it a client with a memory that keeps nothing.
+ * The clients come from Spring AI's auto-configured {@link ChatClient.Builder}. The model, its options and the
+ * tool-call limits are therefore set in {@code application.properties}, and the {@code local} profile can select an
+ * OpenAI-compatible server. {@code new SpringAiLlmProvider(chatModel)} would be shorter, but it creates its own
+ * client, and that client does not get this configuration.
+ * <p>
+ * By default, a {@link SpringAiLlmProvider} keeps the conversation history in its own chat memory and sends the last
+ * 30 messages to the model with every request. An orchestrator restores a saved conversation into that chat memory
+ * with {@code AiOrchestrator.Builder.withHistory}. The demo needs two kinds of provider:
+ * <ul>
+ * <li>{@link #forChat} keeps the conversation history. The dashboard widgets use it.</li>
+ * <li>{@link #forSingleTurns} keeps no conversation history. The claim form uses it.</li>
+ * </ul>
  */
 @Component
 public class LlmProviders {
@@ -41,27 +46,28 @@ public class LlmProviders {
     }
 
     /**
-     * A provider for a chat that goes on: the model remembers the chat's turns, and those of a saved chat once it is
-     * restored with {@code AiOrchestrator.Builder.withHistory}. The memory keeps what the chat shows as answered: the
-     * question of a turn that fails is dropped, so that the next question is not answered with it too. The reply
-     * streams into the chat as the model writes it, as the kit's provider does by default.
+     * Creates a provider that keeps the conversation history. With every request, the model gets the earlier messages
+     * of the conversation. This includes the messages of a saved conversation that was restored with
+     * {@code AiOrchestrator.Builder.withHistory}.
+     * <p>
+     * The history contains only requests that got a response. When a request fails, its user message is removed, so
+     * that the model does not answer it again together with the next message (see {@link ChatProvider}). The provider
+     * streams the response, which is the default of {@link SpringAiLlmProvider}.
      *
-     * @param tools the object whose {@code @Tool} methods the model may call during the chat's turns
-     * @return a provider with a memory of its own
+     * @param tools the object whose {@code @Tool} methods the model can call
      */
     public LlmProvider forChat(Object tools) {
         return new ChatProvider(clients.clone().defaultTools(tools).build());
     }
 
     /**
-     * A provider whose every turn stands alone, with no memory of the turns before it: for a form filled from one
-     * message after another, where an earlier message would only be sent again and read into the next.
+     * Creates a provider without conversation history. The model sees each message on its own. The claim form uses
+     * this provider, because the user fills the form from several independent messages. With a history, the model
+     * would get the earlier messages again and would use them for the next message too.
      * <p>
-     * The kit's provider keeps a memory of its own unless the client has a memory advisor, so this client has one,
-     * {@link NoMemory}, which keeps nothing: neither an answered turn nor the question of one that failed reaches the
-     * next.
-     *
-     * @return a provider that sends every message alone
+     * {@link SpringAiLlmProvider} has no setting that turns its chat memory off. It leaves its chat memory out only
+     * when the client already has a {@link MemoryAdvisor}. This client therefore gets {@link NoMemory}, a memory
+     * advisor that stores nothing. The message of a failed request is not stored either.
      */
     public LlmProvider forSingleTurns() {
         return new SpringAiLlmProvider(
@@ -69,10 +75,14 @@ public class LlmProviders {
     }
 
     /**
-     * The kit's provider over a chat's client. The kit writes a question to its memory before the model is called, so
-     * a turn that fails for a rate limit, the network or a missing key would leave its question behind, and the model
-     * would answer it again with the next one. This provider keeps the answered turns aside and gives them back to the
-     * memory when a turn fails, as the chat's saved history leaves the failed one out too.
+     * A {@link SpringAiLlmProvider} that removes the user message of a failed request from the chat memory.
+     * <p>
+     * {@link SpringAiLlmProvider} writes the user message to its chat memory before it calls the model. When the
+     * request then fails, for example because of a rate limit, a network error or a missing API key, the message stays
+     * in the chat memory. The model would answer it again with the next request.
+     * <p>
+     * This class keeps its own list of the messages of all requests that got a response. When a request fails, it
+     * resets the chat memory to that list.
      */
     private static final class ChatProvider extends SpringAiLlmProvider {
 
@@ -103,12 +113,14 @@ public class LlmProviders {
     }
 
     /**
-     * A chat memory that keeps nothing: it passes each request on as it comes. It has Spring AI's order for chat
-     * memory, outside the tool-call loop, so the loop still sends the model the turn's tool calls and their results;
-     * Spring AI turns the loop's own history off for a memory advisor ordered after the loop.
+     * A memory advisor that stores nothing and passes every request on unchanged. Its only purpose is to stop
+     * {@link SpringAiLlmProvider} from adding its own chat memory, which the provider has no setting for. See
+     * {@link #forSingleTurns}.
      * <p>
-     * This one exists only for the demo's claim form, which wants no memory at all: the
-     * kit's provider has no setting for that, and leaves its memory out only when the client has a memory advisor.
+     * The advisor has Spring AI's default order for chat memory, which places it outside the tool-call loop. The order
+     * matters, because Spring AI turns off the loop's own message history when a memory advisor is ordered after the
+     * loop. With the default order, the loop still sends the tool calls of the current request and their results to
+     * the model.
      */
     private static final class NoMemory implements CallAdvisor, StreamAdvisor, MemoryAdvisor {
 

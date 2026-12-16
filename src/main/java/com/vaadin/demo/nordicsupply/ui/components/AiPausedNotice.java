@@ -6,10 +6,11 @@ import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
 
 /**
- * A word under a page's heading while the AI answers nobody: it is switched off, or the instance has used its budget
- * for the day. Shown as the page is built, so that a visitor knows before asking; a question asked anyway is refused
- * with the same sentence. The rest of the page works as usual. Nothing while the AI answers. A badge in the theme's
- * accent, the AI's gold, with the AI's sparkle: styled by the theme alone.
+ * A badge below the page heading. It is visible while AI requests are disabled or the application instance has used
+ * up its daily token budget, and it shows the reason. An AI request in that state is rejected with the same text. The
+ * rest of the page works as usual.
+ * <p>
+ * The badge reads the budget once, when the view is created, so the user sees the reason before asking a question.
  */
 public class AiPausedNotice extends Badge {
 

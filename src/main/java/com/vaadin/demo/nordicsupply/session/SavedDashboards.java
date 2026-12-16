@@ -14,24 +14,28 @@ import com.vaadin.demo.nordicsupply.domain.SavedWidget;
 import com.vaadin.demo.nordicsupply.domain.WidgetType;
 
 /**
- * The dashboards of one visit: for every demo user, the seeded dashboard from the database until the visitor
- * saves their own, which then stays with the visitor's session. Everyone signs in as one of the same four employees,
- * so a dashboard saved per employee would be every visitor's: shown to the next visitor, and given to their model as
- * the memory of its chats. Kept per session, what a visitor saves is theirs alone, it lasts across reloads, tabs and
- * switches of user, and a new visit starts from the seeded dashboards again. An application with real accounts stores
- * the same records per user in its database. Not serializable, like {@link CurrentUser}.
+ * Stores the dashboards of one Vaadin session. For each demo user, it returns the seeded dashboard from the database
+ * until the user saves a dashboard in this session.
+ * <p>
+ * Saved dashboards are kept in the session and not in the database, because everyone who opens the demo selects from
+ * the same four demo users. A dashboard saved in the database would be shown to everyone else, and its chat messages
+ * would be passed to their model as conversation history. In the session, a saved dashboard survives reloads, other
+ * browser tabs and a switch of the demo user. A new session starts with the seeded dashboards again.
+ * <p>
+ * An application with real accounts would store the same records per user in its database. This bean is not
+ * serializable, which matters only for session replication.
  */
 @Component
 @VaadinSessionScope
 public class SavedDashboards {
 
     /**
-     * A widget as the dashboard keeps it.
+     * A widget of a saved dashboard.
      *
-     * @param sql the query the widget runs; a chart keeps its queries in the state as well
-     * @param stateJson the widget's size and, for a chart, its queries and its look, as the widget writes them; none
-     *     for a seeded widget with the default size and look
-     * @param history the widget's chat, oldest first, in the orchestrator's terms
+     * @param sql the query that the widget runs. A chart also has its queries in {@code stateJson}.
+     * @param stateJson the widget's size and, for a chart, its queries and its chart configuration, in the format
+     *     that the widget writes. It is {@code null} for a seeded widget with the default size and configuration.
+     * @param history the widget's chat messages, oldest first, in the message type of Vaadin's AI components
      */
     public record Kept(
             String title,
@@ -48,7 +52,7 @@ public class SavedDashboards {
 
     private final SavedWidgetRepository seeds;
 
-    /** The dashboards this visitor saved, by the demo user's id. */
+    /** The dashboards saved in this session, by the id of the demo user. */
     private final Map<Integer, List<Kept>> saved = new HashMap<>();
 
     public SavedDashboards(SavedWidgetRepository seeds) {
@@ -56,17 +60,20 @@ public class SavedDashboards {
     }
 
     /**
-     * The user's dashboard in this visit: the one the visitor last saved for them, or the seeded one.
+     * Returns the dashboard that was last saved for the demo user in this session, or the seeded dashboard.
      *
-     * @param zone the visitor's time zone, in which a seeded chat's wall-clock times are read, so that they show the
-     *     dataset's day and the time of day they were written wherever the visitor is
+     * @param zone the time zone of the browser. The message times of a seeded chat are stored as local date-times and
+     *     are converted to instants in this zone, so the chat shows the same date and time in every time zone.
      */
     public List<Kept> forUser(int userId, ZoneId zone) {
         var own = saved.get(userId);
         return own != null ? own : seeded(userId, zone);
     }
 
-    /** Keeps the widgets, in this order, as the user's dashboard for the rest of the visit; an empty list empties it. */
+    /**
+     * Stores the widgets, in the given order, as the demo user's dashboard for the rest of the session. An empty list
+     * is stored as an empty dashboard, so the seeded dashboard does not come back.
+     */
     public void save(int userId, List<Kept> dashboard) {
         saved.put(userId, List.copyOf(dashboard));
     }

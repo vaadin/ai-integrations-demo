@@ -15,7 +15,7 @@ public class PageHeading extends HeroTitle {
 
     private final Div actions = new Div();
 
-    /** Puts the page's own actions at the heading's end. */
+    /** Adds components, such as a button or a filter, to the end of the heading. */
     public void addActions(Component... components) {
         if (actions.getParent().isEmpty()) {
             actions.getElement().setAttribute("slot", "suffix");

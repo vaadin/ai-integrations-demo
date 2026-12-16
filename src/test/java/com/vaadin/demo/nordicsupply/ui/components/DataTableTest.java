@@ -31,10 +31,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.vaadin.demo.nordicsupply.config.DisplayLocale;
 
-/**
- * The table asks its query for the page the grid shows, in the view's sort, with the search box's text as the term,
- * and shows what the query answers.
- */
 class DataTableTest {
 
     private record Row(String name) {}
@@ -45,23 +41,23 @@ class DataTableTest {
     private final List<Pageable> pages = new ArrayList<>();
 
     /**
-     * The table takes its locale from the UI it is built in; held here, since the current UI is kept only weakly
-     * and a garbage collection would otherwise clear it mid-test.
+     * The table reads its locale from the current UI. The test holds the UI in a field, because Flow keeps the
+     * current UI only as a weak reference, and a garbage collection could clear it during a test.
      */
     private final UI ui = new UI();
 
     @BeforeEach
-    void aUiInTheDisplayLocale() {
+    void setCurrentUiWithDisplayLocale() {
         ui.setLocale(DisplayLocale.LOCALE);
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
-    /** A query over 120 rows that records what it is asked and filters like the repositories do. */
+    /** Replaces a repository query. Records its arguments and filters the 120 rows by the search term. */
     private Page<Row> fetch(String term, Pageable page) {
         terms.add(term);
         pages.add(page);
@@ -81,7 +77,7 @@ class DataTableTest {
     }
 
     @Test
-    void theCountIsTheQuerysTotalAskedWithOneUnsortedRow() {
+    void countsRowsWithRequestForOneUnsortedRow() {
         var count = provider(table()).size(query(0, 50));
 
         assertThat(count).isEqualTo(120);
@@ -93,7 +89,7 @@ class DataTableTest {
     }
 
     @Test
-    void aPageIsFetchedAsTheGridsPageInTheViewsSort() {
+    void fetchesPageWithSortOrderOfView() {
         var shown = provider(table()).fetch(query(50, 50)).toList();
 
         assertThat(shown).hasSize(50).first().isEqualTo(new Row("Row 51"));
@@ -106,7 +102,7 @@ class DataTableTest {
     }
 
     @Test
-    void theSearchBoxsTextReachesTheQueryAsALikeTermAndNarrowsTheRows() {
+    void passesSearchTextAsLikeTerm() {
         var table = table();
 
         search(table).setValue(" Row 12 ");
@@ -117,7 +113,7 @@ class DataTableTest {
     }
 
     @Test
-    void clearingTheSearchBoxShowsEveryRowAgain() {
+    void showsAllRowsAfterSearchIsCleared() {
         var table = table();
         search(table).setValue("Row 12");
 
@@ -129,7 +125,7 @@ class DataTableTest {
     }
 
     @Test
-    void aChangedSearchTellsTheGridToFetchAgain() {
+    void refreshesGridWhenSearchChanges() {
         var table = table();
         var refreshes = new ArrayList<DataChangeEvent<Row>>();
         provider(table).addDataProviderListener(refreshes::add);
@@ -140,7 +136,7 @@ class DataTableTest {
     }
 
     @Test
-    void theGridIsReadOnlyNamedAndSaysWhenNothingMatches() {
+    void configuresGridSelectionLabelAndEmptyText() {
         var grid = grid(table());
 
         assertThat(grid.getSelectionModel()).isInstanceOf(GridNoneSelectionModel.class);
@@ -149,7 +145,7 @@ class DataTableTest {
     }
 
     @Test
-    void amountsAndCountsAlignToTheEndAndEverythingElseToTheStart() {
+    void alignsOnlyAmountsAndCountsToEnd() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
         table.text("Name", Row::name);
         table.date("Since", row -> LocalDate.of(2026, 8, 28));
@@ -168,7 +164,7 @@ class DataTableTest {
     }
 
     @Test
-    void amountsAreGroupedWithTwoDecimalsInTheUisLocaleAndDatesStayIso() {
+    void formatsNumbersInUiLocaleAndDatesAsIso() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
         table.money("Net", row -> new BigDecimal("9034.5"));
         table.number("Count", row -> 12426);
@@ -178,19 +174,16 @@ class DataTableTest {
     }
 
     @Test
-    void timesAreWrittenToTheSecondAsTheDatesAre() {
+    void formatsDateTimeWithSeconds() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
         table.dateTime("When", row -> LocalDateTime.of(2026, 9, 7, 14, 3, 12));
 
         assertThat(rendered(table, new Row("Row 1"))).containsExactly("2026-09-07 14:03:12");
     }
 
-    /**
-     * A long text's column starts narrow and takes the room the other columns leave, which keep their content's
-     * width, wherever it stands among them; the user can still widen it. The whole text is the row details' to show.
-     */
+    /** The position of the long-text column among the other columns does not matter. */
     @Test
-    void aLongTextsColumnTakesTheRoomTheOthersLeave() {
+    void longTextColumnTakesRemainingWidth() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
         table.text("Name", Row::name);
         table.longText("Note", row -> row.name() + " " + "and more ".repeat(40));
@@ -204,9 +197,8 @@ class DataTableTest {
         assertThat(columns.get(1).isResizable()).isTrue();
     }
 
-    /** Without a long text, the columns share the room left over, as the back office's lists do. */
     @Test
-    void columnsOfShortTextsShareTheRoomLeft() {
+    void columnsShareWidthWithoutLongTextColumn() {
         var table = new DataTable<Row>("Rows", Sort.by("name"), this::fetch, "Search name");
         table.text("Name", Row::name);
         table.text("Also", Row::name);
@@ -216,9 +208,9 @@ class DataTableTest {
                 .containsExactly(1, 1);
     }
 
-    /** A table can start empty, as the activity log does, and say why; a search that finds nothing says that. */
+    /** The Activity Log view sets its own text, because its table can be empty before any search. */
     @Test
-    void anEmptyTableSaysWhatItWasToldUntilASearchFindsNothing() {
+    void showsCustomEmptyTextUnlessSearchHasNoResults() {
         var table = table();
         table.setEmptyStateText("Nothing yet");
 
@@ -229,7 +221,7 @@ class DataTableTest {
         assertThat(grid(table).getEmptyStateText()).isEqualTo("Nothing yet");
     }
 
-    /** What the grid's renderers write into a row's cells, column by column. */
+    /** Returns the text that the grid's renderers produce for a row, one entry for each column. */
     private static List<String> rendered(DataTable<Row> table, Row row) {
         return grid(table).getColumns().stream()
                 .map(column -> {

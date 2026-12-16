@@ -12,28 +12,33 @@ import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
 /**
- * The database connections the model's queries run on: one read-only account per region, and one per country for the
- * Dashboard country filter, each of which can read only its own schema of filtered views ({@code db/scoped-views.sql},
- * run once per scope by the loader with the scope's countries written into the views). A query therefore returns the
- * rows of the signed-in user's countries, or of the one country they narrowed to, because the database says so, not
- * because the question was phrased that way.
+ * Provides the database connections on which the model's queries run. There is one read-only database account per
+ * region, and one per country for the Dashboard country filter. Each account can read only its own schema of filtered
+ * views. {@code DataConfig} creates these schemas at start-up. It runs {@code db/scoped-views.sql} once per scope and
+ * writes the scope's countries into the views.
  * <p>
- * An account per scope suits the country filter only because its values are few and fixed and each lies inside a
- * region; it is not a pattern for filtering in general. A date range, or a second filter, needs views that read a
- * value the application sets before each query, or in PostgreSQL a policy reading {@code current_setting()}, and on
- * H2 such a view cannot be cached (see {@code db/scoped-views.sql}). A query can reset such a value, so it may narrow
- * what a user chose to see, but what they may see stays with the account or role.
+ * A query therefore returns only rows of the countries of the selected demo user, or of the one country that the user
+ * selected in the filter. The database enforces this. It does not depend on the prompt or on the SQL that the model
+ * writes.
  * <p>
- * The accounts exist to give the database a user to filter by; the demo's users switch between them freely, and the
- * password is the one the script writes. A deployment on a real database creates the accounts and keeps their
- * credentials with its other secrets, outside the repository.
+ * One account per scope works for the country filter only because the filter has few, fixed values and every country
+ * is part of a region. It is not a general pattern for filtering. A date range or a second filter needs views that
+ * read a value which the application sets before each query. In PostgreSQL, this is a policy that reads
+ * {@code current_setting()}. H2 cannot cache such a view (see {@code db/scoped-views.sql}). A query can change such a
+ * value. Such a value may therefore only narrow what a user chose to see. What a user is allowed to see must depend
+ * on the account or role.
+ * <p>
+ * The accounts exist only to give the database a user to filter by. The demo's users switch between them freely, and
+ * the password is the one in the script. A deployment with a real database creates the accounts itself and keeps
+ * their credentials with its other secrets, outside the repository.
  */
 @Service
 public class ScopedConnections {
 
     /**
-     * A model-written query is cut off after this. The row cap bounds what a query returns, but not what a sort
-     * over a runaway join holds while it runs, so the time has to be short as well.
+     * Timeout for a query that the model wrote. The row limit in {@code JdbcQueryExecutor} limits the size of a
+     * result. It does not limit the memory that a sort over a very large join needs while the query runs, so the
+     * timeout must be short too.
      */
     private static final int AI_QUERY_TIMEOUT_SECONDS = 30;
 
@@ -41,35 +46,36 @@ public class ScopedConnections {
 
     private static final String USER_PREFIX = "ai_reader_";
 
-    /** The password the script gives every reader account. */
+    /** The password that the script sets for every reader account. */
     private static final String PASSWORD = "reader";
 
     private static final int POOL_SIZE = 4;
 
     /**
-     * Words H2 reads as keywords that a model writes as column aliases: the chart controller's own examples alias the
-     * numeric column {@code value}, and period columns come as {@code year} or {@code month}. On this connection they
-     * are names, so the model's first query runs instead of failing on a syntax error.
+     * Words that H2 treats as keywords and that a model often writes as column aliases. The examples of the chart
+     * controller use the alias {@code value} for the numeric column, and period columns are often named {@code year}
+     * or {@code month}. On these connections the words are normal identifiers, so such a query does not fail with a
+     * syntax error.
      */
     private static final String NON_KEYWORDS = "VALUE,YEAR,MONTH,DAY,HOUR,MINUTE,SECOND,KEY";
 
-    /** One pool per scope's key; a pool opens its first connection when a query needs it. */
+    /** One connection pool per scope, by the scope's key. A pool opens its first connection when a query needs it. */
     private final Map<String, HikariDataSource> pools =
             Scopes.all().stream().collect(Collectors.toMap(Scope::key, ScopedConnections::pool));
 
-    /** The schema of a scope's views, {@code scoped_} and the scope's key. */
+    /** Returns the name of the schema with a scope's views: {@code scoped_} followed by the scope's key. */
     static String schemaFor(Scope scope) {
         return SCHEMA_PREFIX + scope.key();
     }
 
-    /** The account that reads a scope's schema, {@code ai_reader_} and the scope's key. */
+    /** Returns the name of the account that reads a scope's schema: {@code ai_reader_} followed by the scope's key. */
     static String userFor(Scope scope) {
         return USER_PREFIX + scope.key();
     }
 
     /**
-     * The connection of a region or of one country. Every query on it sees the countries of that scope and nothing
-     * else.
+     * Returns a {@link JdbcTemplate} for the connection pool of a region or of one country. A query on it reads only
+     * rows of the countries of that scope. The template has the timeout for queries that the model wrote.
      *
      * @throws IllegalArgumentException when the scope is not one of the four regions or the six countries
      */
@@ -89,8 +95,9 @@ public class ScopedConnections {
     }
 
     /**
-     * A scope's pool, opened on its schema, with the model's aliases as names, and without the application's
-     * keep-alive option, which only an administrator may set.
+     * Creates the connection pool of a scope. The JDBC URL selects the scope's schema and sets {@link #NON_KEYWORDS}.
+     * It does not set {@code DB_CLOSE_DELAY} like the application's connection, because only an administrator can
+     * set that option.
      */
     private static HikariDataSource pool(Scope scope) {
         var ds = new HikariDataSource();

@@ -10,10 +10,11 @@
   > vaadin-dashboard {
     --vaadin-dashboard-padding: var(--vaadin-padding-xs);
     margin-inline: calc(var(--vaadin-dashboard-padding) * -1);
-    width: auto !important; /* TODO not sure why dashboard forces 100% width as an inline style */
-    overflow: visible; /* Don't need the built-in scroll container */
+    width: auto !important; /* TODO Find out why Dashboard sets 100% width as an inline style. */
+    overflow: visible; /* The page scrolls, so the built-in scroll container is not needed. */
     flex: auto;
-    /* TODO Provide empty space where dashboard widgets can be resized (TODO resize ghost element is clipped by the dashboard internal container) */
+    /* TODO Provide empty space where dashboard widgets can be resized. The resize ghost element is clipped by the
+       internal container of the dashboard. */
   }
 
   > .query-panel {
@@ -46,7 +47,7 @@
       --vaadin-input-field-border-radius: var(--vaadin-radius-l);
       /* max-height: 7lh; */
 
-      /* TODO we have to workaround the TextArea layout because of current limitations in MessageInput */
+      /* TODO Workaround for the TextArea layout, because of current limitations in MessageInput. */
       &::before {
         display: none;
       }

@@ -8,12 +8,12 @@ import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
 import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Instance;
 
 /**
- * Budgets for the tests: the production defaults, or those with one part of the limits replaced. Their turns and
- * refusals go to a usage log that writes nothing, unless a test gives one of its own.
+ * Creates {@link AiBudget} instances for tests, with the production defaults or with one part of the limits replaced.
+ * The budgets use a usage log that writes nothing, unless a test passes its own.
  */
 public final class Budgets {
 
-    /** The production defaults, as {@link AiBudgetProperties} declares them. */
+    /** The same values as the defaults in {@link AiBudgetProperties}. */
     public static final AiBudgetProperties DEFAULTS = new AiBudgetProperties(
             true,
             500,
@@ -23,27 +23,27 @@ public final class Budgets {
             new Address(500, 50),
             new Instance(400_000_000, 20_000, 200));
 
-    /** A usage log without a directory, which writes nothing. */
+    /** A usage log without a directory. It writes nothing. */
     public static final UsageLog NO_USAGE_LOG = new UsageLog("", "test-model", null);
 
     private Budgets() {}
 
-    /** A budget with the production defaults, generous enough for a test. */
+    /** Creates a budget with the production defaults. They are high enough that a test does not reach them. */
     public static AiBudget budget() {
         return budget(NO_USAGE_LOG);
     }
 
-    /** A budget with the production defaults, whose turns and refusals go to the given usage log. */
+    /** Creates a budget with the production defaults that records to the given usage log. */
     public static AiBudget budget(UsageLog usage) {
         return new AiBudget(DEFAULTS, usage);
     }
 
-    /** A budget with the given limits, whose turns and refusals go nowhere. */
+    /** Creates a budget with the given limits and a usage log that writes nothing. */
     private static AiBudget unrecorded(AiBudgetProperties limits) {
         return new AiBudget(limits, NO_USAGE_LOG);
     }
 
-    /** The defaults with the address's limits replaced. */
+    /** Creates a budget with the defaults and the given limits per IP address. */
     public static AiBudget withAddress(Address address) {
         return unrecorded(new AiBudgetProperties(
                 true,
@@ -55,7 +55,7 @@ public final class Budgets {
                 DEFAULTS.instance()));
     }
 
-    /** The defaults with the instance's limits replaced. */
+    /** Creates a budget with the defaults and the given limits for the application instance. */
     public static AiBudget withInstance(Instance instance) {
         return unrecorded(new AiBudgetProperties(
                 true,
@@ -67,7 +67,7 @@ public final class Budgets {
                 instance));
     }
 
-    /** The defaults with the file cap replaced. */
+    /** Creates a budget with the defaults and the given file size limit. */
     public static AiBudget withMaxFileSize(DataSize maxFileSize) {
         return unrecorded(new AiBudgetProperties(
                 true,
@@ -79,7 +79,7 @@ public final class Budgets {
                 DEFAULTS.instance()));
     }
 
-    /** The defaults, switched off. */
+    /** Creates a budget with the defaults and the AI features disabled. */
     public static AiBudget disabled() {
         return unrecorded(new AiBudgetProperties(
                 false,

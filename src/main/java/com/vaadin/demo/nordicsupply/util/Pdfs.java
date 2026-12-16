@@ -19,46 +19,57 @@ import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.util.Matrix;
 
 /**
- * PDFs made of page images, as a scanner writes them: one page per image, with the text on the page laid over it
- * invisibly, the way a scan that went through OCR carries what it read. A reader sees the image; a program that reads
- * the PDF's text finds the words where the image shows them.
+ * Creates and shortens PDFs. {@link #fromPages} creates a PDF that has the structure of a scan with OCR: every page
+ * is an image with an invisible text layer over it. A person sees the image. A program that extracts the text of the
+ * PDF finds each word at the position where the image shows it. The demo creates its example documents this way.
  */
 public final class Pdfs {
 
-    /** The MIME type of a PDF. */
     public static final String MIME_TYPE = "application/pdf";
 
     /**
-     * A run of text on a page image, in the image's pixels: where it starts on its baseline, how wide it is painted,
-     * its font size, and how far it is turned clockwise about its start, in degrees.
+     * A piece of text on a page image. All positions and lengths are in pixels of the image.
+     *
+     * @param x the horizontal position where the text starts
+     * @param y the vertical position of the text baseline, measured from the top of the image
+     * @param size the font size
+     * @param width the width of the text on the image
+     * @param angle the clockwise rotation of the text around its start position, in degrees
      */
     public record Run(String text, double x, double y, double size, double width, double angle) {}
 
-    /** A page: its image, and the text painted on it. */
+    /** A page image and the text that the image shows. */
     public record Page(BufferedImage image, List<Run> text) {}
 
-    /** PDF points per inch; a page's size in points is its pixels at the rendering resolution, scaled by this. */
+    /** PDF points per inch. An image of {@code n} pixels at {@code dpi} is {@code n * 72 / dpi} points long. */
     private static final float POINTS_PER_INCH = 72f;
 
-    /** The JPEG quality of a page bound into a PDF: a scan's, small enough to send to a model. */
+    /**
+     * The JPEG quality of the page images in the PDF. The value is typical for a scan and keeps the PDF small enough
+     * to send to a model.
+     */
     private static final float PAGE_JPEG_QUALITY = 0.86f;
 
-    /** The seed of a written PDF's trailer ID, the same for every document, so that the bytes are reproducible. */
+    /** The seed for the document ID in the PDF trailer. A fixed seed makes the bytes of the PDF reproducible. */
     private static final long DOCUMENT_ID = 20260907L;
 
     private Pdfs() {}
 
     /**
-     * Binds page images into a PDF, one page per image, each page the size of its image at the given resolution,
-     * with its text laid over it invisibly. The text is set in Helvetica, stretched to the width it is painted at and
-     * turned as it is painted, so that its words lie over their picture; a character Helvetica cannot write becomes
-     * a question mark.
+     * Creates a PDF with one page per image. Each page has the size of its image at the given resolution and contains
+     * the text of the page as an invisible text layer.
+     * <p>
+     * The text layer uses Helvetica. Each run is scaled horizontally to the width that it has on the image and is
+     * rotated by the same angle, so that the invisible text covers the visible text. A character that Helvetica
+     * cannot encode is replaced by a question mark.
      *
+     * @param dpi the resolution of the page images, in pixels per inch
      * @throws UncheckedIOException when PDFBox cannot write the document
      */
     public static byte[] fromPages(List<Page> pages, float dpi) {
         try (var document = new PDDocument()) {
-            // the trailer's ID is otherwise derived from the clock; pinned, the same pages give the same bytes
+            // PDFBox otherwise derives the document ID from the current time. With a fixed seed, the same pages
+            // give the same bytes.
             document.setDocumentId(DOCUMENT_ID);
             var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             var scale = POINTS_PER_INCH / dpi;
@@ -87,8 +98,8 @@ public final class Pdfs {
     }
 
     /**
-     * The first pages of a PDF as a PDF of their own, or the document itself, the same bytes, when it has no more
-     * pages than that.
+     * Returns a new PDF with only the first {@code count} pages. Returns the given byte array itself when the PDF has
+     * {@code count} pages or fewer.
      *
      * @throws UncheckedIOException when PDFBox cannot read the document
      */
@@ -108,7 +119,7 @@ public final class Pdfs {
         }
     }
 
-    /** One run of the invisible text: at its start, turned as painted, as wide as painted. */
+    /** Writes one run of the invisible text layer with the position, rotation and width that it has on the image. */
     private static void write(PDPageContentStream stream, PDFont font, Run run, float scale, float pageHeight)
             throws IOException {
         var text = writable(font, run.text());
@@ -119,14 +130,14 @@ public final class Pdfs {
         }
         stream.setFont(font, size);
         stream.setHorizontalScaling((float) (run.width() * scale / natural * 100));
-        // the image's y grows downwards and its turns are clockwise; the PDF's y grows upwards, so its turn is the
-        // opposite
+        // In the image, y grows downwards and the angle is clockwise. In the PDF, y grows upwards and a positive angle
+        // is counterclockwise, so the angle is negated.
         stream.setTextMatrix(Matrix.getRotateInstance(
                 Math.toRadians(-run.angle()), (float) (run.x() * scale), (float) (pageHeight - run.y() * scale)));
         stream.showText(text);
     }
 
-    /** The text with every character the font cannot encode replaced by a question mark. */
+    /** Returns the text with every character that the font cannot encode replaced by a question mark. */
     private static String writable(PDFont font, String text) {
         var out = new StringBuilder();
         text.codePoints().forEach(point -> {

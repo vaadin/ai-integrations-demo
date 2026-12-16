@@ -5,9 +5,9 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * The regions a demo user can be responsible for: every country, the head office's, or one of three pairs; and the
- * six countries alone, which the Dashboard country filter narrows a region to. They are fixed in code and named by key
- * in the database; nothing a user types ever becomes one.
+ * The fixed list of scopes. A demo user has one of four regions: all six countries for the head office, or one of
+ * three pairs of countries. The six single-country scopes are the options of the Dashboard country filter. The
+ * database refers to a scope by its key. User input is never turned into a scope.
  */
 public final class Scopes {
 
@@ -29,24 +29,26 @@ public final class Scopes {
 
     private Scopes() {}
 
-    /** The four regions, the head office first. */
+    /** Returns the four regions, with the head-office region first. */
     public static List<Scope> roleScopes() {
         return ROLE_SCOPES;
     }
 
-    /** The region a key names, or empty when the key is not one of the four. */
+    /** Returns the region with the given key, or empty when no region has this key. */
     public static Optional<Scope> roleScope(String key) {
         return ROLE_SCOPES.stream().filter(scope -> scope.key().equals(key)).findFirst();
     }
 
-    /** Every scope the database has a schema and an account for: the four regions, then the six countries. */
+    /**
+     * Returns every scope that has a schema and an account in the database: the four regions, then the six countries.
+     */
     public static List<Scope> all() {
         return Stream.concat(ROLE_SCOPES.stream(), COUNTRY_SCOPES.stream()).toList();
     }
 
     /**
-     * What the country filter offers a region: the region itself, then each of its countries alone, in the head
-     * office's order. Nothing in it is wider than the region.
+     * Returns the options of the country filter for a region: the region itself, then one single-country scope for
+     * each country of the region. The countries are in the same order as in {@link #ALL}.
      */
     public static List<Scope> filtersWithin(Scope region) {
         var countries =

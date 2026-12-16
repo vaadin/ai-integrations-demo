@@ -27,10 +27,6 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
 import com.vaadin.demo.nordicsupply.config.PackData;
 
-/**
- * The executor runs what the model writes on the connection it is given, reads back, and turns anything else into
- * a sentence the model can act on.
- */
 class JdbcQueryExecutorTest {
 
     private static EmbeddedDatabase db;
@@ -38,7 +34,7 @@ class JdbcQueryExecutorTest {
     private static JdbcQueryExecutor executor;
 
     @BeforeAll
-    static void aSmallDatabaseOfItsOwn() {
+    static void createTestDatabase() {
         db = new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.H2)
                 .setName("providertest")
@@ -53,20 +49,19 @@ class JdbcQueryExecutorTest {
     }
 
     @AfterAll
-    static void closed() {
+    static void shutDownTestDatabase() {
         db.shutdown();
     }
 
     @Test
-    void theSchemaIsTheDatasetsText() throws Exception {
+    void returnsSchemaTextOfDataset() throws Exception {
         assertThat(executor.getSchema())
                 .startsWith("You are querying the order-desk database of Nordic Supply")
                 .isEqualTo(new PackData().read("sql/ai-schema-h2.txt"));
     }
 
-    /** A result beyond the cap is refused, and the model is told what to do instead. */
     @Test
-    void aResultBeyondTheCapIsRefusedAndOneAtTheCapReturned() {
+    void rejectsResultOverRowLimitAndReturnsResultAtLimit() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT a.x FROM numbers a, numbers b"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("The query returns more than 10000 rows; aggregate or narrow it.");
@@ -75,12 +70,12 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * The two shapes that fill the heap before the timeout or the cap can act are refused by name, however the word is
-     * cased and from nine digits up: H2 would close the whole database on the out-of-memory they cause. A number of
-     * eight digits, and either shape inside a text, is a query like any other.
+     * Both kinds of query can use all heap memory before the timeout or the row limit stops them, and H2 then closes
+     * the whole database. The check ignores the case of the keyword. It allows a number with eight digits, and it
+     * allows the keyword and a long number inside a string literal.
      */
     @Test
-    void aRecursiveQueryAndAHugeLiteralAreRefusedBeforeTheDatabase() {
+    void rejectsRecursiveQueryAndHugeNumber() {
         for (var query : List.of(
                 "WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < 100000000)"
                         + " SELECT MAX(n) FROM t",
@@ -104,11 +99,12 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * The database stops at the cap too, instead of building a whole result first: a billion rows would take far
-     * longer than this connection's one-second timeout, and the model hears about the cap, not the timeout.
+     * The query would produce a billion rows, which takes much longer than the one-second timeout of this connection.
+     * The error is the row limit and not the timeout. This shows that the database stopped at the row limit and did
+     * not build the whole result.
      */
     @Test
-    void theDatabaseStopsAtTheCapInsteadOfBuildingTheWholeResult() {
+    void databaseStopsAtRowLimit() {
         var impatient = new JdbcTemplate(db);
         impatient.setQueryTimeout(1);
         var capped = new JdbcQueryExecutor(() -> impatient, new PackData());
@@ -118,29 +114,32 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The query returns more than 10000 rows; aggregate or narrow it.");
     }
 
-    /** The database's clock is the machine's, so the only word about it is not to use it. */
+    /**
+     * The database's clock is the system clock and not the demo's date. The schema text may mention
+     * {@code CURRENT_DATE} and {@code CURRENT_TIMESTAMP} only to forbid them.
+     */
     @Test
-    void theSchemaNeverSendsTheModelToTheDatabasesClock() {
+    void schemaTextForbidsDatabaseClock() {
         assertThat(executor.getSchema().lines().filter(line -> line.contains("CURRENT_")))
                 .isNotEmpty()
                 .allMatch(line -> line.contains("Never CURRENT_DATE or CURRENT_TIMESTAMP"));
     }
 
     @Test
-    void aSelectReturnsItsRowsAsColumnMaps() {
+    void returnsRowsAsColumnMaps() {
         assertThat(executor.executeQuery("SELECT id, name FROM widgets ORDER BY id"))
                 .containsExactly(Map.of("ID", 1, "NAME", "one"), Map.of("ID", 2, "NAME", "two"));
     }
 
     @Test
-    void aCommonTableExpressionAndTrailingSemicolonsAreFine() {
+    void allowsCommonTableExpressionAndTrailingSemicolons() {
         assertThat(executor.executeQuery("WITH t AS (SELECT 1 AS n) SELECT n FROM t"))
                 .hasSize(1);
         assertThat(executor.executeQuery("  select name from widgets;; ")).hasSize(2);
     }
 
     @Test
-    void anythingButASelectIsRefusedBeforeItReachesTheDatabase() {
+    void rejectsNonSelectStatementWithoutRunningIt() {
         assertThatThrownBy(() -> executor.executeQuery("DELETE FROM widgets"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("Only SELECT statements are allowed on this connection.");
@@ -149,7 +148,7 @@ class JdbcQueryExecutorTest {
     }
 
     @Test
-    void aFileFunctionIsRefusedByName() {
+    void rejectsFileFunctions() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT * FROM CSVREAD('x.csv')"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("The function CSVREAD is not available on this connection.");
@@ -158,9 +157,9 @@ class JdbcQueryExecutorTest {
                 .hasMessage("The function FILE_READ is not available on this connection.");
     }
 
-    /** H2 shows every account the whole catalogue, so the model is sent back to the schema text instead. */
+    /** H2 lets every account read the whole catalogue. The error text tells the model to use the schema text. */
     @Test
-    void theCatalogueIsRefusedByNameHoweverItIsWritten() {
+    void rejectsCatalogueQueryInAnyNotation() {
         for (var query : List.of(
                 "SELECT table_name FROM information_schema.tables",
                 "SELECT table_name FROM \"INFORMATION_SCHEMA\".\"TABLES\"",
@@ -175,34 +174,34 @@ class JdbcQueryExecutorTest {
                 .hasSize(2);
     }
 
-    /** The functions that answer about a table the account cannot read are refused with the file functions. */
+    /** {@code DISK_SPACE_USED} returns information about a table that the account cannot read. */
     @Test
-    void aFunctionThatDescribesATableIsRefusedByName() {
+    void rejectsFunctionThatDescribesTable() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT DISK_SPACE_USED('PUBLIC.USERS')"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("The function DISK_SPACE_USED is not available on this connection.");
     }
 
-    /** A name the database does not know reads as unavailable, in the same words as one out of the rights. */
+    /** The error text is the same as for a table that the account has no rights for. */
     @Test
-    void aMissingTableReadsAsUnavailable() {
+    void reportsMissingTableAsUnavailable() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT * FROM gadgets"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("Query failed: nothing named GADGETS is available on this connection;"
                         + " the schema text lists what you can read");
     }
 
-    /** A session variable set by one question would stay on the pooled connection for the next. */
+    /** A session variable would stay on the pooled connection for later queries. */
     @Test
-    void settingASessionVariableIsRefusedByName() {
+    void rejectsSetFunction() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT SET(@country, 'EE') AS v"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("The function SET is not available on this connection.");
     }
 
-    /** H2 runs every statement it is given, so a second one is refused before the database sees the first. */
+    /** H2 would run both statements, so the query is rejected before the database gets it. */
     @Test
-    void aSecondStatementIsRefusedBeforeItReachesTheDatabase() {
+    void rejectsSecondStatementWithoutRunningAny() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT name FROM widgets; DELETE FROM widgets"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("Send one statement: this connection runs a single SELECT at a time.");
@@ -211,23 +210,22 @@ class JdbcQueryExecutorTest {
     }
 
     @Test
-    void quotedTextAndCommentsAreNotReadAsSql() {
+    void ignoresQuotedTextAndCommentsInChecks() {
         assertThat(executor.executeQuery("-- the widgets\nSELECT name AS \"Table (name)\" FROM widgets"
                         + " WHERE name <> 'a; SET(x)' /* ; */"))
                 .hasSize(2);
     }
 
     @Test
-    void aQueryTheDatabaseRejectsComesBackAsItsMessageForTheModel() {
+    void returnsDatabaseMessageForFailedQuery() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT nothing FROM widgets"))
                 .isInstanceOf(ToolException.class)
                 .hasMessageStartingWith("Query failed: Column \"NOTHING\" not found")
                 .hasCauseInstanceOf(DataAccessException.class);
     }
 
-    /** The model is given enough of the database's message to correct the query, not all of it. */
     @Test
-    void aLongDatabaseMessageIsClipped() {
+    void truncatesLongDatabaseMessage() {
         var query = "SELECT nothing FROM widgets WHERE name = '" + "x".repeat(500) + "'";
 
         assertThatThrownBy(() -> executor.executeQuery(query))
@@ -237,9 +235,9 @@ class JdbcQueryExecutorTest {
                 .satisfies(e -> assertThat(e.getMessage()).hasSize("Query failed: ".length() + 400 + 1));
     }
 
-    /** The model never sees rows, so a value that failed a conversion is not quoted back to it. */
+    /** The database's message quotes the value that could not be converted. The model must never get row data. */
     @Test
-    void aValueFromARowNeverReachesTheModel() {
+    void hidesRowValueOfFailedConversion() {
         assertThatThrownBy(() -> executor.executeQuery("SELECT CAST(name AS INT) FROM widgets"))
                 .isInstanceOf(ToolException.class)
                 .hasMessage("Query failed: a value in the data could not be converted or computed (SQL state 22018);"
@@ -247,11 +245,11 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * The functions that parse, decode or format a value fail with the value in their message, under a state that is
-     * not a data exception. None of it reaches the model.
+     * These functions parse, decode or format a value. When they fail, the database's message contains the value, and
+     * the SQL state is not a data exception. The model gets only the SQL state.
      */
     @Test
-    void noFailureQuotesAValueFromARowOrItsLengthBackToTheModel() {
+    void hidesRowValuesInFunctionErrors() {
         for (var expression : List.of(
                 "PARSEDATETIME(name, 'yyyy')",
                 "STRINGDECODE(name || '\\z')",
@@ -266,13 +264,9 @@ class JdbcQueryExecutorTest {
         }
     }
 
-    /**
-     * What a model gets wrong in a query is still told in the database's words, since those say what to correct: a
-     * syntax error, a missing or ambiguous name, a column missing from the GROUP BY, an aggregate where none may be,
-     * types that cannot be compared, a subquery with more than one row, a column count that does not match.
-     */
+    /** For typical mistakes in a query, the model gets the database's own message, because it says what to correct. */
     @Test
-    void theMistakesAModelMakesComeBackAsTheDatabasesMessage() {
+    void returnsDatabaseMessageForCommonQueryMistakes() {
         var mistakes = new LinkedHashMap<String, String>();
         mistakes.put("SELECT name, COUNT(*) FROM widgets", "must be in the GROUP BY list");
         mistakes.put("SELECT NOPE(1)", "Function \"NOPE\" not found");
@@ -296,9 +290,9 @@ class JdbcQueryExecutorTest {
                 .hasMessageContaining(said));
     }
 
-    /** A query the timeout ends is told in the database's words too, so that the model narrows it. */
+    /** The model gets the database's timeout message, so that it can narrow the query. */
     @Test
-    void aQueryTheTimeoutEndsComesBackAsTheDatabasesMessage() {
+    void returnsDatabaseMessageForTimeout() {
         var impatient = new JdbcTemplate(db);
         impatient.setQueryTimeout(1);
         var timed = new JdbcQueryExecutor(() -> impatient, new PackData());
@@ -309,12 +303,13 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * H2 reports an unexpected Java exception as a general error with the exception's own message; for a text repeated
-     * past the size of an array that is a number that came from the text's length. The state is not one that quotes
-     * only the query, so the model is not given the message.
+     * H2 reports an unexpected Java exception as a general error with the exception's message. For a text that is
+     * repeated beyond the maximum array size, that message is a number that comes from the length of the text. The
+     * state of a general error is not in the list of states whose message contains only the query, so the model does
+     * not get the message.
      */
     @Test
-    void aGeneralErrorComesBackWithoutTheDatabasesMessage() throws SQLException {
+    void hidesDatabaseMessageOfGeneralError() throws SQLException {
         var overflowing = failingWith(new SQLException("-18", "HY000", 50000));
         var failing = new JdbcQueryExecutor(() -> new JdbcTemplate(overflowing), new PackData());
 
@@ -325,12 +320,11 @@ class JdbcQueryExecutorTest {
     }
 
     /**
-     * A database that can run no query at all, closed after an out-of-memory or gone from the connection, is not the
-     * query's fault: the model is told to stop, since every retry is a paid call, and so is a connection that cannot be
-     * opened.
+     * Covers a database that H2 has closed, for example after an out-of-memory error, and a connection that cannot be
+     * opened. The query is not wrong in these cases, and every retry is a paid model call.
      */
     @Test
-    void aDatabaseThatCanRunNoQueryTellsTheModelToStop() throws SQLException {
+    void tellsModelToStopWhenDatabaseIsUnavailable() throws SQLException {
         var shutDown =
                 failingWith(new SQLNonTransientConnectionException("The database has been closed", "90098", 90098));
         var closed = new JdbcQueryExecutor(() -> new JdbcTemplate(shutDown), new PackData());
@@ -348,7 +342,7 @@ class JdbcQueryExecutorTest {
                         + " another query, tell the user to try again later");
     }
 
-    /** A data source whose H2 connection fails every statement with the given exception. */
+    /** Creates a data source for an H2 connection that throws {@code failure} for every statement. */
     private static DataSource failingWith(SQLException failure) throws SQLException {
         var metaData = mock(DatabaseMetaData.class);
         when(metaData.getDatabaseProductName()).thenReturn("H2");
@@ -360,9 +354,12 @@ class JdbcQueryExecutorTest {
         return source;
     }
 
-    /** A failure that is not the query's is not handed to the model as advice: the tool reports it as an error. */
+    /**
+     * An exception that is not a {@code DataAccessException} is not converted to a {@code ToolException}. The model
+     * cannot fix such a failure by changing the query.
+     */
     @Test
-    void aFailureOutsideTheQueryIsNotTheModelsToCorrect() {
+    void propagatesFailureThatIsNotDatabaseError() {
         var broken = new JdbcQueryExecutor(
                 () -> {
                     throw new IllegalStateException("no connection");
@@ -375,7 +372,7 @@ class JdbcQueryExecutorTest {
     }
 
     @Test
-    void theConnectionIsTakenAfreshForEveryQuery() {
+    void getsConnectionFromSupplierOnEveryQuery() {
         var current = new JdbcTemplate[] {jdbc};
         var switching = new JdbcQueryExecutor(() -> current[0], new PackData());
         assertThat(switching.executeQuery("SELECT name FROM widgets")).hasSize(2);

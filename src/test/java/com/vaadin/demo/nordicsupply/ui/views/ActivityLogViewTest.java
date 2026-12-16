@@ -43,27 +43,26 @@ import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
 /**
- * The log shows the rows of this visit, newest first, of every employee to the head office and of their own to an
- * account manager, each as the audit asks: when, who, where, what happened, the start of what was asked and what the
- * turn took, and in a row's details the texts too long for a cell, a refusal's rule, the model and how the turn ended.
+ * Tests the Activity Log view: which rows it requests for a head-office user and for an account manager, how it
+ * renders a row, and what the details of a row contain.
  */
 class ActivityLogViewTest {
 
     private static final SignedInUser HEAD_OFFICE = new SignedInUser(1, "Test User", Scopes.ALL);
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
 
-    /** A turn's time in the log: the demo clock's, in Helsinki. */
+    /** The time of a row as the log stores it: the time of the demo clock in Helsinki. */
     private static final LocalDateTime AT = LocalDateTime.of(2026, 9, 7, 16, 3, 19);
 
     private final ActivityEntryRepository entries = mock(ActivityEntryRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final Visit visit = new Visit(mock(ActivityLog.class), Budgets.NO_USAGE_LOG);
 
-    /** Held here, since the current UI is kept only weakly and a garbage collection would clear it mid-test. */
+    /** Kept in a field, because Vaadin holds the current UI only through a weak reference. */
     private UI ui;
 
     @BeforeEach
-    void aVisitAsTheHeadOffice() {
+    void setUpHeadOfficeUser() {
         ui = TestUi.withSession();
         ui.setLocale(DisplayLocale.LOCALE);
         when(currentUser.get()).thenReturn(HEAD_OFFICE);
@@ -71,19 +70,19 @@ class ActivityLogViewTest {
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void theColumnsAnswerTheAuditsQuestions() {
+    void showsExpectedColumns() {
         assertThat(grid(view()).getColumns())
                 .extracting(Grid.Column::getHeaderText)
                 .containsExactly("When", "Who", "View", "Event", "Prompt", "Tokens in / out");
     }
 
     @Test
-    void theHeadOfficeReadsEveryEmployeesRowsOfThisVisitNewestFirst() {
+    void headOfficeUserSeesRowsOfAllUsersInSessionNewestFirst() {
         show(view());
 
         var page = ArgumentCaptor.forClass(Pageable.class);
@@ -92,7 +91,7 @@ class ActivityLogViewTest {
     }
 
     @Test
-    void anAccountManagerReadsTheirOwnRowsOfThisVisit() {
+    void accountManagerSeesOnlyOwnRowsOfSession() {
         when(currentUser.get()).thenReturn(LARS);
 
         show(view());
@@ -101,7 +100,7 @@ class ActivityLogViewTest {
     }
 
     @Test
-    void aTurnIsShownWithItsViewItsPromptAndWhatItTook() {
+    void rendersAiRequestRow() {
         var turn = new Row(
                 AT,
                 "Test User",
@@ -122,7 +121,7 @@ class ActivityLogViewTest {
     }
 
     @Test
-    void aMissingTokenCountIsAQuestionMark() {
+    void showsQuestionMarkForMissingTokenCount() {
         var turn = new Row(
                 AT,
                 "Test User",
@@ -141,7 +140,7 @@ class ActivityLogViewTest {
     }
 
     @Test
-    void aDecisionIsAnEventOfItsOwnAndItsDetailsSayWhatWasKeptOrWhichRuleRefused() {
+    void rendersAppliedAndRejectedDecisionsWithTheirDetails() {
         var kept = new Row(
                 AT,
                 "Test User",
@@ -179,9 +178,9 @@ class ActivityLogViewTest {
                         entry("rule", "A question can have at most 500 characters; this one has 600."));
     }
 
-    /** The chats show their times on the dataset's day at the visitor's time of day; the log does too. */
+    /** 01:03 in Helsinki is 18:03 on the day before in New York. The view shows 18:03 on the dataset's day. */
     @Test
-    void aTimeIsShownAsTheVisitorsChatsShowTheirs() {
+    void showsTimeInUserTimeZoneOnDatasetDay() {
         TestUi.inTimeZone(ui, "America/New_York");
         var early = new Row(
                 AT.withHour(1),
@@ -200,9 +199,8 @@ class ActivityLogViewTest {
         assertThat(rendered(view(), early).getFirst()).isEqualTo("2026-09-07 18:03:19");
     }
 
-    /** The prompt's cell cuts it short; a row's details hold it whole, with what the model saw and proposed. */
     @Test
-    void aRowsDetailsHoldTheTextsTooLongForACell() {
+    void detailsShowFullTextsOfAiRequest() {
         var query =
                 "SELECT c.claim_number, c.status\nFROM claims c\nWHERE c.status = 'OPEN' -- " + "and more ".repeat(40);
         var turn = new Row(
@@ -231,12 +229,12 @@ class ActivityLogViewTest {
     }
 
     @Test
-    void aVisitWithNothingLoggedSaysWhatWillAppear() {
+    void showsEmptyStateText() {
         assertThat(grid(view()).getEmptyStateText()).startsWith("Nothing yet.");
     }
 
     @Test
-    void theReadmeSaysWhatTheLogRecordsWhereItComesFromAndWhoseRowsTheyAre() {
+    void readmeExplainsLogContentSourceAndVisibility() {
         var view = view();
 
         assertThat(view.readmeSections())
@@ -256,7 +254,7 @@ class ActivityLogViewTest {
         return new ActivityLogView(entries, currentUser, visit);
     }
 
-    /** Asks the grid for its first page, as the browser does when the view is shown. */
+    /** Fetches the first page of the grid, like the browser does when the view opens. */
     private static void show(ActivityLogView view) {
         grid(view)
                 .getDataProvider()
@@ -273,8 +271,8 @@ class ActivityLogViewTest {
     }
 
     /**
-     * The values a row's details are drawn from, by the names the template reads them by, in no particular order;
-     * empty ones left out.
+     * Returns the values that the details renderer sends to the browser for a row, by the property names of the
+     * template. Empty values are left out.
      */
     private static Map<String, String> details(ActivityLogView view, Row row) {
         var json = new ObjectMapper().createObjectNode();
@@ -294,7 +292,7 @@ class ActivityLogViewTest {
         return details;
     }
 
-    /** What the grid's renderers write into a row's cells, column by column. */
+    /** Returns the cell values that the column renderers produce for a row, in column order. */
     private static List<String> rendered(ActivityLogView view, Row row) {
         return grid(view).getColumns().stream()
                 .map(column -> {

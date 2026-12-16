@@ -26,10 +26,13 @@ import com.vaadin.demo.nordicsupply.data.ShipmentRepository;
 import com.vaadin.demo.nordicsupply.data.StaffRepository;
 
 /**
- * Every entity maps a table or view that the dataset or a set-up script creates. Hibernate is told never to touch
- * the schema, so nothing validates the mappings at start-up; this test does, by reading a row of every entity the
- * dataset fills, which selects every column, and by checking that each association reaches the row the foreign key
- * names. The activity log starts empty; its own tests write and read every column it maps.
+ * Checks the JPA mappings against the real schema. The bundled dataset and the set-up scripts create the tables and
+ * views. Hibernate does not create or validate the schema ({@code spring.jpa.hibernate.ddl-auto=none}), so a wrong
+ * mapping would not fail at startup.
+ * <p>
+ * The test reads one row of every entity that has data, which selects every mapped column. It also checks that each
+ * association loads the row that the foreign key points to. The activity log starts empty, so it is not covered
+ * here. {@code ActivityLogTest} and {@code ActivityEntryRepositoryTest} write and read its columns.
  */
 @SpringBootTest
 class EntityMappingTest {
@@ -71,7 +74,7 @@ class EntityMappingTest {
     private TransactionTemplate transactions;
 
     @Test
-    void everyAggregateReadsOneRow() {
+    void readsOneRowThroughEveryRepository() {
         Map<String, PagingAndSortingRepository<?, ?>> aggregates = new LinkedHashMap<>();
         aggregates.put("Customer", customers);
         aggregates.put("CustomerContact", contacts);
@@ -88,9 +91,9 @@ class EntityMappingTest {
                 .hasSize(1));
     }
 
-    /** The lookup tables and the current-price view have no repository; their mappings are read through JPQL. */
+    /** These entities have no repository, so the test reads them with JPQL. */
     @Test
-    void everyLookupReadsOneRow() {
+    void readsOneRowOfEntitiesWithoutRepository() {
         for (var entity : List.of("Category", "Supplier", "ProductCurrentPrice")) {
             assertThat(entityManager
                             .createQuery("select e from " + entity + " e")
@@ -101,9 +104,12 @@ class EntityMappingTest {
         }
     }
 
-    /** Rows whose keys differ from each other, so that two join columns swapped would not go unnoticed. */
+    /**
+     * Uses rows whose foreign keys have different values. With equal values, the test would not notice two swapped
+     * join columns.
+     */
     @Test
-    void everyAssociationReachesTheRowItsForeignKeyNames() {
+    void associationsLoadRowOfForeignKey() {
         int claimId = firstId(
                 "claims",
                 "order_id is not null and shipment_id is not null"
@@ -128,9 +134,8 @@ class EntityMappingTest {
         assertThat(contact.getCustomer().getId()).isEqualTo(column("customer_contacts", "customer_id", contactId));
     }
 
-    /** A saved widget's chat is the turns that name it, in their order, and every turn reaches its widget. */
     @Test
-    void aSavedWidgetsChatIsTheTurnsThatNameIt() {
+    void savedWidgetLoadsItsMessagesInOrder() {
         for (var widget : savedWidgets.findByUserIdOrderByPositionAscIdAsc(9)) {
             assertThat(widget.getMessages())
                     .extracting(SavedWidgetMessage::getId)
@@ -148,13 +153,13 @@ class EntityMappingTest {
     }
 
     /**
-     * A reference taken inside a session is a proxy of the entity; compared with the same row loaded earlier, the two
-     * are equal both ways and hash alike, for every entity type. Calling {@code equals} on the proxy initialises it,
-     * which needs the session the transaction provides; the loaded entity comes from outside it so that the two are
-     * distinct objects.
+     * Checks {@code equals} and {@code hashCode} between a Hibernate proxy and a loaded entity of the same row, for
+     * every entity type. {@code getReference} returns the proxy. Calling {@code equals} on the proxy initialises it,
+     * which needs an open persistence context, so this part runs in a transaction. The entity is loaded outside the
+     * transaction, so that the two are different objects.
      */
     @Test
-    void aProxyEqualsTheEntityItStandsFor() {
+    void proxyEqualsLoadedEntity() {
         for (var type : List.of(
                 Customer.class,
                 CustomerContact.class,
@@ -180,12 +185,12 @@ class EntityMappingTest {
         }
     }
 
-    /** The lowest id of a row matching the condition, read outside JPA. */
+    /** Returns the lowest id of the rows that match the condition. Reads it with JDBC, not through the mappings. */
     private int firstId(String table, String condition) {
         return jdbc.queryForObject("select min(id) from " + table + " where " + condition, Integer.class);
     }
 
-    /** A foreign-key column of one row, read outside JPA. */
+    /** Returns a foreign-key column of one row. Reads it with JDBC, not through the mappings. */
     private Integer column(String table, String column, int id) {
         return jdbc.queryForObject("select " + column + " from " + table + " where id = " + id, Integer.class);
     }

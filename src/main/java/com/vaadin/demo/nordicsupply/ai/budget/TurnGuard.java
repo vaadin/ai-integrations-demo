@@ -13,15 +13,27 @@ import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
 import org.springframework.util.unit.DataSize;
 
 /**
- * What a feature puts before its turns in one visit, so that its view need not: each question or message is admitted
- * against the {@link AiBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
- * turn is closed when its response comes. A refusal by one of the guard's own caps goes to the {@link UsageLog}, as the
- * budget's refusals and turns do. One guard serves one orchestrator, which runs one turn at a time. Admission happens
- * on the request thread, where the caller can be read; the close comes on the provider's thread.
+ * Connects one {@code AiOrchestrator} to the {@link AiBudget}, so that the view does not have to track turns itself. A
+ * view gets a guard from {@link AiBudget#guard} and registers its callbacks on the orchestrator builder:
+ * <ul>
+ * <li>{@link #admit(RequestInterceptor.RequestInterceptEvent)} is the request interceptor. It checks each chat question
+ *     against the limits before it is sent to the model, and rejects it with a message for the user.
+ * <li>{@link #closing} wraps the response listener. It closes the turn when the response arrives.
+ * </ul>
+ * A view that sends its prompts itself with {@code AiOrchestrator.prompt} calls
+ * {@link #admit(String, List, Runnable, Consumer)} instead of registering the interceptor. {@link #refusal} checks an
+ * uploaded message before the view creates a prompt for it.
+ * <p>
+ * The guard checks the limits on length and file size itself and records these rejections in the {@link UsageLog}. The
+ * budget records its own rejections and all turns.
+ * <p>
+ * One guard serves one orchestrator. It tracks a single turn, because an orchestrator runs one request at a time. Both
+ * {@code admit} methods run on the Vaadin request thread, where the client IP address is available. The response
+ * listener runs on the thread on which the provider delivers the response.
  */
 public final class TurnGuard {
 
-    /** The guard's own caps, named by their properties under {@code app.ai}. */
+    // The names of the limits that the guard checks itself. Each one is the name of a property under app.ai.
     static final String MAX_QUESTION_LENGTH = "max-question-length";
 
     static final String MAX_TEXT_LENGTH = "max-text-length";
@@ -38,7 +50,7 @@ public final class TurnGuard {
     private final String feature;
     private final UUID visit;
 
-    /** The turn under way, until its response closes it; {@code null} between turns. */
+    /** The running turn, or {@code null} when no request is running. */
     private final AtomicReference<AiBudget.Turn> turn = new AtomicReference<>();
 
     TurnGuard(AiBudget budget, UsageLog usage, String feature, UUID visit) {
@@ -48,16 +60,16 @@ public final class TurnGuard {
         this.visit = visit;
     }
 
-    /** The caps a view applies itself, such as the length its fields take. */
+    /** Returns the configured limits. Views use them to limit their input fields. */
     public AiBudgetProperties limits() {
         return budget.limits();
     }
 
     /**
-     * The file cap as a visitor reads it, never rounded: in megabytes when it is a whole number of them, otherwise in
-     * kilobytes or bytes.
+     * Formats the file size limit for messages to the user. Uses megabytes when the limit is a whole number of
+     * megabytes, otherwise kilobytes, otherwise bytes. This way the value is never rounded.
      *
-     * @return the cap with its unit, such as "10 MB" or "300 KB"
+     * @return the limit with its unit, such as "10 MB" or "300 KB"
      */
     public String fileCap() {
         var bytes = limits().maxFileSize().toBytes();
@@ -71,8 +83,10 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
-     * refuses, is answered by the chat with the reason and never sent; any other is admitted as a turn.
+     * The request interceptor for {@code AiOrchestrator.Builder.withRequestInterceptor}. Rejects a question that is
+     * longer than {@code maxQuestionLength} or that the budget rejects. The chat then shows the reason as the response,
+     * and nothing is sent to the model. Otherwise stores the allowed turn until the listener from {@link #closing}
+     * closes it.
      */
     public void admit(RequestInterceptor.RequestInterceptEvent event) {
         var request = request(event.getUserMessage(), event.getAttachments());
@@ -90,14 +104,14 @@ public final class TurnGuard {
     }
 
     /**
-     * Admits a turn the view starts itself, from a message rather than the chat input: admitted, the turn starts;
-     * refused, the view is told why.
+     * Checks a request that the view sends itself with {@code AiOrchestrator.prompt}, not from the chat input. Runs
+     * {@code start} when the budget allows the request. Otherwise passes the reason to {@code refused}.
      *
-     * @param prompt what the turn asks the model
-     * @param attachments what goes with the prompt
-     * @param start starts the turn with that prompt and those attachments, whose response the listener from
-     *     {@link #closing} must see
-     * @param refused receives the sentence for the visitor
+     * @param prompt the text for the model
+     * @param attachments the files sent with the prompt
+     * @param start sends the same prompt and attachments to the orchestrator. The orchestrator must have the listener
+     *     from {@link #closing}, or the turn stays open until the deadline.
+     * @param refused receives the message for the user
      */
     public void admit(String prompt, List<AiAttachment> attachments, Runnable start, Consumer<String> refused) {
         switch (budget.admit(request(prompt, attachments))) {
@@ -110,8 +124,8 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
-     * that the budget has its slot back, and then passes the event on.
+     * Wraps the view's response listener for {@code AiOrchestrator.Builder.withResponseListener}. The returned listener
+     * closes the turn before it calls {@code next}, so the budget gets its slots back even when {@code next} throws.
      *
      * @param next the view's own listener
      * @return the listener to register
@@ -127,13 +141,16 @@ public final class TurnGuard {
     }
 
     /**
-     * Why a message is not read, if so: a file over the file cap, which the browser checks before sending and a
-     * request made outside the browser passes by, or a text over the text cap, pasted or uploaded. Empty for a
-     * message the AI may read; a PDF's pages and the model's own limits bound the rest. A refusal goes to the usage
-     * log, with the message's name and size and no prompt, since none has been made of it.
+     * Checks an uploaded or pasted message before the view creates a prompt for it. Rejects a file that is larger than
+     * {@code maxFileSize}. The browser checks the size too, but a request that does not come from the browser skips
+     * that check. Rejects a {@code text/plain} message that has more than {@code maxTextLength} characters. The guard
+     * does not limit the content of other file types.
+     * <p>
+     * Records a rejection in the usage log with the name and size of the file. The prompt is {@code null}, because none
+     * exists yet.
      *
-     * @param message the message as it was given
-     * @return the sentence for the visitor, or empty
+     * @param message the message as the user provided it
+     * @return the message for the user, or empty when the AI may read the message
      */
     public Optional<String> refusal(AiAttachment message) {
         if (message.data().length > limits().maxFileSize().toBytes()) {
@@ -158,7 +175,7 @@ public final class TurnGuard {
         return Optional.of(reason);
     }
 
-    /** A request from the caller of the current request in this guard's visit and feature. */
+    /** Creates a {@link Request} with this guard's feature and the caller of the current Vaadin request. */
     private Request request(String prompt, List<AiAttachment> attachments) {
         return new Request(Caller.current(visit), feature, prompt, attachments);
     }

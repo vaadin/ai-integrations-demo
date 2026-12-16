@@ -13,22 +13,24 @@ import com.vaadin.demo.nordicsupply.data.ScopeAssignmentRepository;
 import com.vaadin.demo.nordicsupply.data.StaffRepository;
 
 /**
- * The employee the session is signed in as, held in a shared signal so that every tab of the session follows a
- * switch made in any of them. The demo has no login: the rail offers the employees that have a region, and a session
- * starts as the head-office one, whose region is every country. Who can be offered, and which region each covers, is
- * data the database holds; an application with real accounts reads the authenticated user instead and changes
- * nothing else.
+ * Holds the selected demo user and the Dashboard country filter of one Vaadin session.
  * <p>
- * The session also holds the Dashboard country filter, the part of the region the dashboard shows: the whole region,
- * or one of its countries. Like the employee it is shared by every tab, it is not saved with a dashboard, and a switch
- * of employee resets it to the new region. A shared signal cannot be serialized, so neither can this bean, which only
- * matters to session replication.
+ * The demo has no login. The user switcher in the navigation rail lists the employees that have a region assigned in
+ * the database. A session starts with the head-office user, whose region contains every country. An application with
+ * real accounts would read the authenticated user here instead.
+ * <p>
+ * The country filter selects what the Dashboard shows: the whole region of the selected user, or one of its
+ * countries. Selecting another user resets the filter to that user's region. The filter is not saved with a
+ * dashboard.
+ * <p>
+ * Both values are shared signals, so every browser tab of the session updates when one tab changes them. A shared
+ * signal is not serializable, so this bean is not serializable either. This matters only for session replication.
  */
 @Component
 @VaadinSessionScope
 public class CurrentUser {
 
-    /** An employee the demo can sign in as: a value the session keeps, not the {@code Staff} entity. */
+    /** A demo user that can be selected. The session stores this value instead of the {@code Staff} entity. */
     public record SignedInUser(int id, String name, Scope scope) implements Serializable {}
 
     private final List<SignedInUser> offered;
@@ -52,25 +54,26 @@ public class CurrentUser {
         filter = new SharedValueSignal<>(user.peek().scope());
     }
 
-    /** The employees that can be signed in, in the order of their ids. */
+    /** Returns the demo users that can be selected, ordered by id. */
     public List<SignedInUser> all() {
         return offered;
     }
 
-    /** The signed-in employee as a read-only signal, for the screen to follow. */
+    /** Returns the selected demo user as a read-only signal that components can bind to. */
     public Signal<SignedInUser> signal() {
         return user.asReadonly();
     }
 
-    /** The employee the session is signed in as right now: the head-office one until {@link #set} signs in another. */
+    /** Returns the selected demo user. This is the head-office user until {@link #set} selects another one. */
     public SignedInUser get() {
         return user.peek();
     }
 
     /**
-     * Signs the session in as another of the offered employees; every tab of the session follows.
+     * Selects another demo user and resets the country filter to that user's region. Every browser tab of the session
+     * receives the change through the signals.
      *
-     * @throws IllegalArgumentException when the employee is not one the demo offers
+     * @throws IllegalArgumentException when the user is not one of {@link #all()}
      */
     public void set(SignedInUser next) {
         if (!offered.contains(next)) {
@@ -80,15 +83,15 @@ public class CurrentUser {
         filter.set(next.scope());
     }
 
-    /** The country filter as a read-only signal, for every tab's dashboard to follow. */
+    /** Returns the country filter as a read-only signal that components can bind to. */
     public Signal<Scope> filterSignal() {
         return filter.asReadonly();
     }
 
     /**
-     * What the Dashboard shows right now: the signed-in employee's region, or the one country the filter
-     * narrows it to. Never wider than the region, also in the moment between a switch of employee and the reset of
-     * the filter that comes with it.
+     * Returns the scope that the Dashboard shows: the selected user's region, or the one country that the filter
+     * selects. {@link #set} writes the user first and the filter second. A caller that reads between the two writes
+     * still gets a scope within the new user's region.
      */
     public Scope filter() {
         var region = get().scope();
@@ -97,8 +100,8 @@ public class CurrentUser {
     }
 
     /**
-     * Narrows the Dashboard to one of the signed-in employee's countries, or widens it back to their region;
-     * every tab of the session follows.
+     * Sets the country filter to one country of the selected user's region, or back to the whole region. Every
+     * browser tab of the session receives the change through the signal.
      *
      * @throws IllegalArgumentException when the scope is neither the region nor one of its countries
      */

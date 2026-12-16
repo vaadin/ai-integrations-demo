@@ -34,9 +34,8 @@ import reactor.core.publisher.Flux;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A chat's provider is the kit's, over a Spring AI client: a restored chat's turns are in its memory before the model
- * is asked anything, and every turn is sent with that chat's turns and no other's. The model is a stub that
- * answers "Done.".
+ * Tests the providers with a stubbed {@link ChatModel} that answers "Done." to every prompt. The tests check which
+ * messages the model receives.
  */
 class LlmProvidersTest {
 
@@ -45,7 +44,7 @@ class LlmProvidersTest {
     private final ChatResponse done = new ChatResponse(List.of(new Generation(new AssistantMessage("Done."))));
 
     @BeforeEach
-    void theModelAnswersDone() {
+    void stubModelToAnswerDone() {
         when(model.getOptions()).thenReturn(ChatOptions.builder().build());
         when(model.stream(any(Prompt.class))).thenReturn(Flux.just(done));
     }
@@ -62,7 +61,7 @@ class LlmProvidersTest {
         ask(provider, question, List.of());
     }
 
-    /** Asks with the given tools in the request, as an orchestrator sends its controller's tools. */
+    /** Sends a request with the given tools, like an orchestrator that sends the tools of its controller. */
     private static void ask(LlmProvider provider, String question, List<LlmProvider.ToolSpec> tools) {
         provider.stream(new LlmProvider.LlmRequest() {
                     @Override
@@ -88,7 +87,7 @@ class LlmProvidersTest {
                 .blockLast();
     }
 
-    /** A model that calls {@code findCarrier} first, then answers "Done." to every prompt. */
+    /** Stubs the model to call {@code findCarrier} in its first response and to answer "Done." after that. */
     private void theModelCallsFindCarrierFirst() {
         var call = new AssistantMessage.ToolCall("call-1", "function", "findCarrier", "{}");
         var calling = new ChatResponse(List.of(new Generation(
@@ -97,9 +96,9 @@ class LlmProvidersTest {
         when(model.stream(any(Prompt.class))).thenReturn(Flux.just(calling), Flux.just(done), Flux.just(done));
     }
 
-    /** The next question is answered in context: the model is sent the restored turns before it, and no other chat's. */
+    /** A second provider has its own restored history. The model must not get it. */
     @Test
-    void aQuestionIsSentAfterTheChatsRestoredTurnsAndNoOthers() {
+    void sendsRestoredHistoryOfOwnConversationOnly() {
         var widget = providers.forChat(new Carriers());
         widget.setHistory(
                 List.of(
@@ -116,9 +115,8 @@ class LlmProvidersTest {
                 .containsExactly("Late shipments last month", "TITLE: Late shipments", "Only Finland");
     }
 
-    /** A chat remembers its own turns: the second question is sent after the first and its answer. */
     @Test
-    void aChatRemembersItsOwnTurns() {
+    void keepsSeparateHistoryPerProvider() {
         var chat = providers.forChat(new Carriers());
         var other = providers.forChat(new Carriers());
 
@@ -132,12 +130,11 @@ class LlmProvidersTest {
     }
 
     /**
-     * A turn that fails, for a rate limit, the network or a missing key, leaves its question out of the memory: the
-     * next question is answered after the restored and answered turns alone, as it would be in the chat saved and
-     * restored.
+     * After a failed request, the model gets the restored messages and the messages of the requests that got a
+     * response. It does not get the message of the failed request.
      */
     @Test
-    void aFailedTurnsQuestionIsLeftOutAndTheNextIsAnsweredWithoutIt() {
+    void removesMessageOfFailedRequestFromHistory() {
         var chat = providers.forChat(new Carriers());
         chat.setHistory(
                 List.of(said(ChatMessage.Role.USER, "Late shipments"), said(ChatMessage.Role.ASSISTANT, "Twelve.")),
@@ -156,9 +153,8 @@ class LlmProvidersTest {
                 .containsExactly("Late shipments", "Twelve.", "Open claims", "Done.", "Only Finland");
     }
 
-    /** A chat's reply streams into the chat as the model writes it, as the kit's provider streams by default. */
     @Test
-    void aChatsReplyIsStreamed() {
+    void streamsChatResponse() {
         ask(providers.forChat(new Carriers()), "Open claims");
 
         verify(model).stream(any(Prompt.class));
@@ -166,7 +162,7 @@ class LlmProvidersTest {
     }
 
     @Test
-    void aSingleTurnIsSentAlone() {
+    void sendsSingleTurnMessageWithoutHistory() {
         var provider = providers.forSingleTurns();
 
         ask(provider, "The damaged pallet");
@@ -177,9 +173,8 @@ class LlmProvidersTest {
         assertThat(texts(prompts.getValue().getInstructions())).containsExactly("The missing cartons");
     }
 
-    /** A turn that fails leaves nothing behind either: its message is not sent again with the next one. */
     @Test
-    void aSingleTurnThatFailsIsNotSentWithTheNext() {
+    void doesNotResendMessageOfFailedSingleTurn() {
         var provider = providers.forSingleTurns();
         when(model.stream(any(Prompt.class)))
                 .thenReturn(Flux.error(new IllegalStateException("429: Rate limit reached")))
@@ -194,11 +189,11 @@ class LlmProvidersTest {
     }
 
     /**
-     * A turn that calls a tool, as the claim form's do through their controller, goes back to the model with its
-     * question, the call and the tool's result, and the next message is still sent alone.
+     * The claim form's requests call tools of its controller. Within one request, the model must get the user message,
+     * its own tool call and the tool result. The next request must still contain only its own message.
      */
     @Test
-    void aSingleTurnThatCallsAToolIsSentBackWholeAndTheNextAlone() {
+    void sendsToolResultInSingleTurnAndNoHistoryAfterwards() {
         theModelCallsFindCarrierFirst();
         var provider = providers.forSingleTurns();
 
@@ -214,11 +209,11 @@ class LlmProvidersTest {
     }
 
     /**
-     * A chat's tools are its client's: the model's call of one goes back to it with the question and the result, and
-     * the chat remembers the turn as its question and answer, without the call and the result.
+     * Within one request, the model gets the user message, its own tool call and the tool result. The conversation
+     * history keeps only the user message and the final response.
      */
     @Test
-    void aChatsToolTurnIsSentBackWholeAndRememberedAsItsQuestionAndAnswer() {
+    void keepsOnlyMessageAndResponseOfToolRequestInHistory() {
         theModelCallsFindCarrierFirst();
         var chat = providers.forChat(new Carriers());
 
@@ -234,7 +229,7 @@ class LlmProvidersTest {
                 .containsExactly("The damaged pallet", "Done.", "Only Finland");
     }
 
-    /** A tool of a chat's, which its client gives the model. */
+    /** A tool object for {@link LlmProviders#forChat}. The chat client offers its {@code @Tool} method to the model. */
     public static class Carriers {
 
         @Tool(description = "Finds the carrier of a shipment")
@@ -243,7 +238,7 @@ class LlmProvidersTest {
         }
     }
 
-    /** The same tool as a controller has it, sent with each request. */
+    /** The same tool as a {@code ToolSpec}. A controller sends its tools in this form with each request. */
     private static final LlmProvider.ToolSpec FIND_CARRIER = new LlmProvider.ToolSpec() {
         @Override
         public String getName() {
@@ -266,9 +261,9 @@ class LlmProvidersTest {
         }
     };
 
-    /** A restored conversation, as an orchestrator reconnecting after a session restore passes it, is not sent. */
+    /** An orchestrator passes a restored conversation to {@code setHistory}. The provider must not send it. */
     @Test
-    void aSingleTurnIgnoresARestoredConversation() {
+    void ignoresRestoredHistoryForSingleTurns() {
         var provider = providers.forSingleTurns();
 
         provider.setHistory(List.of(said(ChatMessage.Role.USER, "The damaged pallet")), Map.of());
@@ -279,9 +274,9 @@ class LlmProvidersTest {
         assertThat(texts(prompt.getValue().getInstructions())).containsExactly("The missing cartons");
     }
 
-    /** The model is shown the kit's window of the memory, the last thirty messages; the message list keeps the rest. */
+    /** {@code SpringAiLlmProvider} keeps the last 30 messages. The model gets them and the new message. */
     @Test
-    void aLongChatIsRememberedByTheMemorysWindow() {
+    void sendsOnlyLast30MessagesOfLongHistory() {
         var history = IntStream.rangeClosed(1, 40)
                 .mapToObj(i -> said(i % 2 == 1 ? ChatMessage.Role.USER : ChatMessage.Role.ASSISTANT, "message " + i))
                 .toList();

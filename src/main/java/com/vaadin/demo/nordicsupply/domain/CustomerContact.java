@@ -11,7 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * A person at a customer the order desk deals with: who reports a claim, among others.
+ * A contact person at a customer. A claim can name one as the person who reported it.
  */
 @Entity
 @Table(name = "customer_contacts")

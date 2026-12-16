@@ -13,7 +13,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 
-/** A PDF is cut to its first pages when it has more than the cap, and left as it is otherwise. */
+/** Tests {@link Pdfs#firstPages}. */
 class PdfsTest {
 
     private static byte[] blankPages(int count) throws IOException {
@@ -34,21 +34,21 @@ class PdfsTest {
     }
 
     @Test
-    void aPdfWithinTheCapIsTheSameBytes() throws IOException {
+    void returnsSameBytesForPdfWithinPageLimit() throws IOException {
         var pdf = blankPages(10);
 
         assertThat(Pdfs.firstPages(pdf, 10)).isSameAs(pdf);
     }
 
     @Test
-    void aLongerPdfIsCutToItsFirstPages() throws IOException {
+    void cutsLongerPdfToFirstPages() throws IOException {
         var cut = Pdfs.firstPages(blankPages(12), 10);
 
         assertThat(pagesOf(cut)).isEqualTo(10);
     }
 
     @Test
-    void whatIsNotAPdfCannotBeCut() {
+    void throwsForInvalidPdf() {
         var notAPdf = "Hello".getBytes(StandardCharsets.UTF_8);
 
         assertThatThrownBy(() -> Pdfs.firstPages(notAPdf, 10)).isInstanceOf(UncheckedIOException.class);

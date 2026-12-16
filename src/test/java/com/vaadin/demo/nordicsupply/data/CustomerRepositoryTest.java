@@ -9,7 +9,7 @@ import org.springframework.data.domain.PageRequest;
 
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
-/** The customer queries against the dataset as generated, within a region's countries. */
+/** Runs the customer queries against the bundled dataset. The expected values come from that dataset. */
 @SpringBootTest
 class CustomerRepositoryTest {
 
@@ -19,7 +19,7 @@ class CustomerRepositoryTest {
     private CustomerRepository customers;
 
     @Test
-    void anEmptyTermMatchesEveryCustomer() {
+    void emptyTermMatchesEveryCustomer() {
         assertThat(customers
                         .search("", Scopes.ALL.countries(), PageRequest.of(0, 1))
                         .getTotalElements())
@@ -27,7 +27,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheName() {
+    void termMatchesName() {
         var rows = customers
                 .search(SearchTerms.like("retki"), Scopes.ALL.countries(), ALL)
                 .getContent();
@@ -36,7 +36,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheCustomerNumber() {
+    void termMatchesCustomerNumber() {
         var rows = customers
                 .search(SearchTerms.like("C-10001"), Scopes.ALL.countries(), ALL)
                 .getContent();
@@ -47,7 +47,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheCity() {
+    void termMatchesCity() {
         var rows = customers
                 .search(SearchTerms.like("Umeå"), Scopes.ALL.countries(), ALL)
                 .getContent();
@@ -56,7 +56,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aRegionSeesOnlyItsOwnCustomers() {
+    void returnsOnlyCustomersInGivenCountries() {
         var finlandAndEstonia =
                 customers.search("", Scopes.FI_EE.countries(), ALL).getContent();
 
@@ -65,9 +65,8 @@ class CustomerRepositoryTest {
                 .allSatisfy(row -> assertThat(row.country()).isIn("FI", "EE"));
     }
 
-    /** Counted as the list counts its rows, by the query for one row. */
     @Test
-    void eachRegionCountsOnlyItsOwnCustomers() {
+    void countsOnlyCustomersInGivenCountries() {
         assertThat(customers
                         .search("", Scopes.FI_EE.countries(), PageRequest.of(0, 1))
                         .getTotalElements())
@@ -83,7 +82,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aCustomerOutsideTheRegionIsInvisibleEvenWhenSearchedFor() {
+    void searchDoesNotFindCustomerOutsideGivenCountries() {
         assertThat(customers
                         .search(SearchTerms.like("Umeå"), Scopes.FI_EE.countries(), ALL)
                         .getContent())
@@ -91,7 +90,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void anOptionIsFoundByTheSendersMailDomain() {
+    void optionsMatchEmailDomain() {
         var options = customers.options(
                 SearchTerms.like("aalborg.trekking.example"), Scopes.ALL.countries(), PageRequest.of(0, 10));
 
@@ -103,7 +102,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void theOptionsAreTheRegionsCustomersByName() {
+    void optionsReturnCustomersInGivenCountriesSortedByName() {
         var options = customers.options("", Scopes.FI_EE.countries(), ALL);
 
         assertThat(options)
@@ -113,7 +112,7 @@ class CustomerRepositoryTest {
     }
 
     @Test
-    void aCustomerOutsideTheRegionIsNoOption() {
+    void optionsExcludeCustomerOutsideGivenCountries() {
         assertThat(customers.options(SearchTerms.like("aalborg.trekking.example"), Scopes.FI_EE.countries(), ALL))
                 .isEmpty();
     }

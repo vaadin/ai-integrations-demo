@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** What the customer asks for. */
+/** The resolution that the customer requests for a claim. */
 public enum RequestedResolution {
     REPLACEMENT,
     REDELIVERY,

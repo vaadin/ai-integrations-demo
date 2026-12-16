@@ -8,32 +8,42 @@ import java.util.regex.Pattern;
 import com.vaadin.flow.server.VaadinRequest;
 
 /**
- * Who asks for a turn: the visit, as the logs name it, and the address the question came from, as the budget counts
- * it and no log writes it. The demo has no login, and the employee the session is signed in as can be switched by
- * anyone, so neither names the visitor. Read on the request thread: a turn runs off it, and there is no request to
- * read by then.
+ * Identifies who sends an AI request: the session id and the client IP address. The logs contain only the session id.
+ * The budget counts requests by the IP address, and no log contains it. The demo has no login and anyone can switch the
+ * selected demo user, so the demo user does not identify a person.
+ * <p>
+ * Create a caller on the Vaadin request thread. The AI request itself runs on another thread, where no
+ * {@link VaadinRequest} is available.
  *
- * @param visit the visit's own random id, never the session's
- * @param address the address the request came from, or {@code null} when there is no request
+ * @param visit the random id of the {@code Visit}, which stands for one browser session. It is not the id of the HTTP
+ *     session.
+ * @param address the client IP address, or {@code null} when there is no current request
  */
 public record Caller(UUID visit, String address) {
 
-    /** What stands for an unknown address; the callers without one are counted together. */
+    /** The key for callers without an IP address. All of them share the same counters. */
     static final String UNKNOWN = "-";
 
-    /** The characters of an IP literal, IPv4-mapped IPv6 included; anything else is counted as it was written. */
+    /**
+     * Matches a string that has only the characters of an IP address literal. {@link InetAddress#getByName} can start a
+     * DNS lookup for other strings, so {@link #addressKey} does not pass them to it.
+     */
     private static final Pattern IP_LITERAL = Pattern.compile("[0-9A-Fa-f:.]+");
 
     private static final int IPV6_BYTES = 16;
 
-    /** The bytes of an IPv6 /64 prefix: the half of the address a household or a server is given whole. */
+    /**
+     * The length of an IPv6 /64 prefix in bytes. A household or a server usually gets a whole /64 network, so all
+     * addresses in it count as one.
+     */
     private static final int PREFIX_BYTES = 8;
 
     /**
-     * The caller of the current request in the given visit: the address the request came from.
+     * Creates the caller for the current Vaadin request. Behind a reverse proxy the address is the client address from
+     * {@code X-Forwarded-For}, because {@code application.properties} sets
+     * {@code server.forward-headers-strategy=native}.
      *
-     * @param visit the visit the request belongs to
-     * @return the caller
+     * @param visit the session id, from {@code Visit}
      */
     public static Caller current(UUID visit) {
         var request = VaadinRequest.getCurrent();
@@ -41,9 +51,11 @@ public record Caller(UUID visit, String address) {
     }
 
     /**
-     * The key the address is counted under: an IPv4 address as it is, an IPv6 address by its /64 prefix.
+     * Returns the key under which the budget counts this caller. An IPv4 address is its own key. An IPv6 address is
+     * reduced to its /64 prefix, for example {@code 2001:db8:1:2::/64}. An IPv4-mapped IPv6 address and a value that is
+     * not a valid IP address are returned unchanged.
      *
-     * @return the key, {@link #UNKNOWN} for a caller without an address
+     * @return the key, or {@link #UNKNOWN} when the address is {@code null}
      */
     public String addressKey() {
         if (address == null) {
@@ -52,19 +64,19 @@ public record Caller(UUID visit, String address) {
         if (address.indexOf(':') < 0) {
             return address;
         }
-        // an interface's zone, as in fe80::1%eth0, is not part of the address
+        // Remove the zone id of a link-local address, as in fe80::1%eth0. It is not part of the address.
         var zoneless = address.substring(0, address.indexOf('%') < 0 ? address.length() : address.indexOf('%'));
         if (!IP_LITERAL.matcher(zoneless).matches()) {
             return address;
         }
         try {
-            // a literal is parsed, never looked up
+            // The pattern check above makes sure that getByName only parses the literal and does no DNS lookup.
             var bytes = InetAddress.getByName(zoneless).getAddress();
             if (bytes.length == IPV6_BYTES) {
                 return prefix(bytes);
             }
         } catch (UnknownHostException e) {
-            // not an address after all; counted as it was written
+            // Not a valid IP address. Use the value unchanged.
         }
         return address;
     }

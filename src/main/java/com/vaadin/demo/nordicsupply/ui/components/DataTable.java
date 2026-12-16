@@ -28,13 +28,15 @@ import org.springframework.data.domain.Sort;
 import com.vaadin.demo.nordicsupply.data.SearchTerms;
 
 /**
- * A read-only, lazily loaded grid over a repository query with a search box: the Orders, Customers and Products views
- * of the back office, and the Activity Log. The view says how the rows are sorted and which repository method fetches a
- * page, then adds its columns by type: text, text that may run long, a date or a time, an amount, a count or a flag,
- * and, where cells cut text short, the details a row shows when clicked. Amounts and counts are written by the grid's
- * own renderers in the component's locale, the UI's, read once: the application offers one locale, so it never changes.
- * They are aligned to the end; dates and times stay ISO. The search text reaches the query as a parameter, never as
- * SQL.
+ * A read-only grid with a search field. It loads its rows lazily, page by page, from a repository query. The Orders,
+ * Customers, Products and Activity Log views use it.
+ * <p>
+ * A view passes the sort order and the repository method that loads a page. Then it adds its columns with the method
+ * for each data type, such as {@link #text}, {@link #date} or {@link #money}.
+ * <p>
+ * Amounts and counts are formatted in the locale of the UI. The table reads the locale once, because the application
+ * has only one locale. Dates and times use an ISO format. The search text is passed to the repository query as a
+ * parameter, so it never becomes part of the SQL.
  */
 public class DataTable<T> extends VerticalLayout {
 
@@ -46,17 +48,17 @@ public class DataTable<T> extends VerticalLayout {
     private final TextField search = new TextField();
     private final Locale locale = getLocale();
 
-    /** What the grid says while the search is empty and there are no rows. */
+    /** The text that the grid shows when it has no rows and the search field is empty. */
     private String emptyStateText = NO_MATCHES;
 
-    /** The columns of text that may run long, which take the room the others leave. */
+    /** The columns that were added with {@link #longText}. They take the width that the other columns leave. */
     private final List<Grid.Column<T>> longTexts = new ArrayList<>();
 
     /**
-     * @param name what the rows are, as the grid's accessible name
-     * @param sort the order of the rows; a stable one, so that paging never shows a row twice
-     * @param fetch the repository query: a {@link SearchTerms#like} term and the page to load
-     * @param searchPlaceholder what the search box says it searches
+     * @param name the accessible name of the grid. It says what the rows are.
+     * @param sort the sort order of the rows. It must be stable, otherwise paging can show a row twice.
+     * @param fetch the repository query. It receives a {@link SearchTerms#like} term and the page to load.
+     * @param searchPlaceholder the placeholder of the search field
      */
     public DataTable(String name, Sort sort, BiFunction<String, Pageable, Page<T>> fetch, String searchPlaceholder) {
         addClassNames("data-table", "aura-surface");
@@ -76,7 +78,8 @@ public class DataTable<T> extends VerticalLayout {
         grid.setAriaLabel(name);
         grid.setSelectionMode(Grid.SelectionMode.NONE);
         grid.setEmptyStateText(NO_MATCHES);
-        // the grid's page becomes a Spring pageable; the count needs no sort, so it asks for one unsorted row
+        // The first callback converts the grid's page to a Spring PageRequest with the view's sort order. The second
+        // callback needs only the total count, so it requests one unsorted row.
         grid.setItemsPageable(
                 page -> fetch.apply(term(), PageRequest.of(page.getPageNumber(), page.getPageSize(), sort))
                         .getContent(),
@@ -85,36 +88,40 @@ public class DataTable<T> extends VerticalLayout {
         expand(grid);
     }
 
-    /** A column of text, as it is in the row. */
+    /** Adds a column that shows text unchanged. */
     public void text(String header, ValueProvider<T, String> value) {
         column(grid.addColumn(value), header);
     }
 
     /**
-     * A column of text that may run long: the cell shows as much as fits, and the row's {@link #itemDetails details}
-     * show the whole of it. It takes the room the other columns leave, which keep the width of their content.
+     * Adds a column for text that can be long. The cell cuts off text that does not fit. Use {@link #itemDetails} to
+     * show the full text. The column takes the width that the other columns leave. The other columns keep the width
+     * of their content.
      */
     public void longText(String header, ValueProvider<T, String> value) {
         longTexts.add(column(grid.addColumn(value), header).setAutoWidth(false).setWidth("10rem"));
         grid.getColumns().forEach(column -> column.setFlexGrow(longTexts.contains(column) ? 1 : 0));
     }
 
-    /** What a row shows below itself when clicked, and hides on the next click: the grid's item details. */
+    /** Sets the renderer for the item details of the grid. A click on a row shows or hides its details. */
     public void itemDetails(Renderer<T> details) {
         grid.setItemDetailsRenderer(details);
     }
 
-    /** A column of dates, written ISO: {@code 2026-08-28}. */
+    /** Adds a date column in ISO format, for example {@code 2026-08-28}. */
     public void date(String header, ValueProvider<T, LocalDate> value) {
         column(grid.addColumn(new LocalDateRenderer<>(value, () -> DateTimeFormatter.ISO_LOCAL_DATE)), header);
     }
 
-    /** A column of times to the second, written as the dates are: {@code 2026-09-07 14:03:12}. */
+    /** Adds a column for a date with a time to the second, for example {@code 2026-09-07 14:03:12}. */
     public void dateTime(String header, ValueProvider<T, LocalDateTime> value) {
         column(grid.addColumn(new LocalDateTimeRenderer<>(value, () -> DATE_TIME)), header);
     }
 
-    /** A column of amounts: grouped, always two decimals, aligned to the end. The currency is in the header. */
+    /**
+     * Adds a column for amounts of money. The values have grouping separators and two decimals and are aligned to the
+     * end. They have no currency symbol, so the header must name the currency.
+     */
     public void money(String header, ValueProvider<T, Number> value) {
         var format = NumberFormat.getNumberInstance(locale);
         format.setMinimumFractionDigits(2);
@@ -122,23 +129,29 @@ public class DataTable<T> extends VerticalLayout {
         column(grid.addColumn(new NumberRenderer<>(value, format)), header).setTextAlign(ColumnTextAlign.END);
     }
 
-    /** A column of counts: grouped, no decimals, aligned to the end. */
+    /** Adds a column for counts. The values have grouping separators and no decimals and are aligned to the end. */
     public void number(String header, ValueProvider<T, Number> value) {
         column(grid.addColumn(new NumberRenderer<>(value, NumberFormat.getIntegerInstance(locale))), header)
                 .setTextAlign(ColumnTextAlign.END);
     }
 
-    /** A column of flags, written Yes or No. */
+    /** Adds a column that shows a boolean as "Yes" or "No". */
     public void flag(String header, ValueProvider<T, Boolean> value) {
         column(grid.addColumn(row -> value.apply(row) ? "Yes" : "No"), header);
     }
 
-    /** A column as wide as its content; while the table has no long text, the columns share the room left over. */
+    /**
+     * Sets the header and makes the column resizable and as wide as its content. While the table has no long-text
+     * column, all columns share the remaining width.
+     */
     private Grid.Column<T> column(Grid.Column<T> column, String header) {
         return column.setHeader(header).setAutoWidth(true).setResizable(true).setFlexGrow(longTexts.isEmpty() ? 1 : 0);
     }
 
-    /** What the grid says while there are no rows at all; a search that matches nothing still says "No matches". */
+    /**
+     * Sets the text that the grid shows when the table has no rows at all. A search without results still shows
+     * "No matches".
+     */
     public void setEmptyStateText(String text) {
         emptyStateText = text;
         if (term().isEmpty()) {

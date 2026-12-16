@@ -10,14 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * The application's data source comes up with the dataset loaded, every table holding the rows it was generated with,
- * and the application's own set-up scripts run after it.
- */
+/** Starts the application and checks the database that {@link DataConfig} filled. */
 @SpringBootTest
 class DataConfigTest {
 
-    /** The row count of every table the loader fills, as generated on 2026-09-07. */
+    /** The expected row count of every table that the loader fills. The dataset was generated for 2026-09-07. */
     private static final Map<String, Integer> ROWS = Map.ofEntries(
             Map.entry("users", 12),
             Map.entry("warehouses", 3),
@@ -46,18 +43,18 @@ class DataConfigTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void everyTableHoldsTheRowsTheDatasetWasGeneratedWith() {
+    void loadsAllRowsOfDataset() {
         ROWS.forEach((table, rows) -> assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class))
                 .as(table)
                 .isEqualTo(rows));
     }
 
     /**
-     * The application's own set-up scripts run after the dataset: the demo users, and a seeded dashboard for each of
-     * them, two to five widgets with a question and a reply each (the dataset seeds Test User's first two widgets).
+     * The set-up scripts add the demo users and a dashboard for each of them. A dashboard has two to five widgets, and
+     * each widget has one prompt and one response. The first two widgets of Test User come from the dataset.
      */
     @Test
-    void theSetUpScriptsHaveRun() {
+    void runsSetupScripts() {
         assertThat(jdbc.queryForList("select user_id from scope_assignment order by user_id", Integer.class))
                 .containsExactly(1, 8, 9, 10);
         assertThat(jdbc.queryForList(
@@ -69,11 +66,11 @@ class DataConfigTest {
     }
 
     /**
-     * The data scope: one schema of filtered views per region and per country under the base tables' names, each with
-     * its account.
+     * Every region and every country has its own schema of filtered views and its own database account. The views
+     * have the names of the base tables.
      */
     @Test
-    void theScopedViewsAndTheirAccountsExist() {
+    void createsScopedViewsAndAccounts() {
         assertThat(jdbc.queryForList("select table_schema, count(*) as views from information_schema.views"
                         + " where table_schema like 'SCOPED\\_%' group by table_schema order by table_schema"))
                 .extracting(row -> row.get("TABLE_SCHEMA"), row -> row.get("VIEWS"))
@@ -106,7 +103,7 @@ class DataConfigTest {
     }
 
     @Test
-    void theDatasetsViewsAnswer() {
+    void datasetViewsReturnRows() {
         assertThat(jdbc.queryForObject("select count(*) from product_current_prices", Integer.class))
                 .isEqualTo(3_202);
         assertThat(jdbc.queryForObject("select count(*) from staff", Integer.class))

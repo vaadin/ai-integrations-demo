@@ -15,15 +15,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The Activity Log view reads the rows of one visit, newest first, with the employee's name, of one employee or of
- * every one, and matching a search on the prompt or the proposal.
- */
 @SpringBootTest
 @Transactional
 class ActivityEntryRepositoryTest {
 
-    /** The order the view asks for. */
+    /** The sort order that the Activity log view uses. */
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "occurredAt", "id");
 
     private static final LocalDateTime NINE = LocalDateTime.of(2026, 9, 7, 9, 0);
@@ -37,12 +33,12 @@ class ActivityEntryRepositoryTest {
     private final UUID visit = UUID.randomUUID();
 
     @Test
-    void aVisitStartsWithNothing() {
+    void returnsNothingForNewSession() {
         assertThat(search("", null).getTotalElements()).isZero();
     }
 
     @Test
-    void aVisitReadsOnlyItsOwnRows() {
+    void returnsOnlyRowsOfGivenSession() {
         logged(visit, NINE, 1, "Open claims", null);
         logged(UUID.randomUUID(), NINE, 1, "Somebody else's question", null);
 
@@ -52,7 +48,7 @@ class ActivityEntryRepositoryTest {
     }
 
     @Test
-    void rowsComeNewestFirstWithTheEmployeesName() {
+    void sortsNewestFirstAndJoinsUserName() {
         logged(visit, NINE, 1, "Late shipments last month", null);
         logged(visit, NINE.plusMinutes(5), 8, "Open claims", null);
 
@@ -61,9 +57,12 @@ class ActivityEntryRepositoryTest {
                 .containsExactly(tuple("Lars Nygaard", "Open claims"), tuple("Test User", "Late shipments last month"));
     }
 
-    /** The grid pages through the log, so the order must be total: rows of one second go latest written first. */
+    /**
+     * The grid loads the log page by page, so the sort order must be unambiguous. The id decides the order of rows
+     * with the same timestamp.
+     */
     @Test
-    void rowsOfTheSameSecondComeLatestWrittenFirst() {
+    void sortsRowsWithSameTimestampByIdDescending() {
         logged(visit, NINE, 1, "Written first", null);
         logged(visit, NINE, 1, "Written second", null);
 
@@ -73,7 +72,7 @@ class ActivityEntryRepositoryTest {
     }
 
     @Test
-    void anEmployeeReadsTheirOwnRowsAndNobodyElses() {
+    void filtersByUser() {
         logged(visit, NINE, 1, "The head office's question", null);
         logged(visit, NINE.plusMinutes(1), 8, "Lars's question", null);
 
@@ -84,7 +83,7 @@ class ActivityEntryRepositoryTest {
     }
 
     @Test
-    void theSearchFindsWordsInThePromptOrTheProposalInAnyCase() {
+    void matchesTermInPromptOrProposalIgnoringCase() {
         logged(visit, NINE, 1, "Open claims", "SELECT claim_number FROM claims");
         logged(visit, NINE.plusMinutes(1), 1, "Late shipments", "SELECT shipment_number FROM late_shipments");
         logged(visit, NINE.plusMinutes(2), 1, null, "Customer: Aalborg Trekking ApS");
@@ -98,7 +97,7 @@ class ActivityEntryRepositoryTest {
     }
 
     @Test
-    void aPageIsThePageAskedForAndTheTotalCountsEveryRow() {
+    void returnsRequestedPageAndTotalCount() {
         logged(visit, NINE, 1, "Oldest", null);
         logged(visit, NINE.plusMinutes(5), 1, "Middle", null);
         logged(visit, NINE.plusMinutes(10), 1, "Newest", null);
@@ -112,7 +111,7 @@ class ActivityEntryRepositoryTest {
     }
 
     @Test
-    void aVisitsRowsAreDeletedAndNoOtherVisits() {
+    void deletesOnlyRowsOfGivenSession() {
         var other = UUID.randomUUID();
         logged(visit, NINE, 1, "Open claims", null);
         logged(other, NINE, 1, "Somebody else's question", null);

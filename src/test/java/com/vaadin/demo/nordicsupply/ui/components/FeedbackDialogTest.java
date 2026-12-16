@@ -51,7 +51,6 @@ import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
-/** The dialog sends feedback once it is valid and admitted, and keeps the text when it is not sent. */
 class FeedbackDialogTest {
 
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
@@ -63,13 +62,13 @@ class FeedbackDialogTest {
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final List<Runnable> heldSends = new ArrayList<>();
 
-    /** CurrentInstance keeps the UI only weakly, so the test holds it. */
+    /** CurrentInstance keeps the UI only as a weak reference, so the test holds it in a field. */
     private UI ui;
 
     private FeedbackDialog dialog;
 
     @BeforeEach
-    void anOpenDialog() {
+    void openDialog() {
         ui = TestUi.withSession();
         when(visit.id()).thenReturn(VISIT);
         when(currentUser.get()).thenReturn(LARS);
@@ -79,13 +78,13 @@ class FeedbackDialogTest {
     }
 
     @AfterEach
-    void noCurrentInstances() {
+    void clearCurrentInstances() {
         CurrentInstance.clearAll();
     }
 
     @Test
-    void closeKeepsTheDraftForTheNextOpen() {
-        // a closed dialog, so that the button is what opens it
+    void closeKeepsDraftForNextOpen() {
+        // the test needs a closed dialog, so that the button opens it
         dialog = newDialog();
         var button = new FeedbackButton(dialog);
 
@@ -99,14 +98,14 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void theButtonTellsScreenReadersThatItOpensADialog() {
+    void buttonAnnouncesDialogToScreenReaders() {
         var button = new FeedbackButton(dialog);
 
         assertThat(button.getElement().getAttribute("aria-haspopup")).isEqualTo("dialog");
     }
 
     @Test
-    void at2000CharactersTheCounterSaysThatMoreTextIsNotAdded() {
+    void counterShowsNoteAtMaxLength() {
         feedbackField().setValue("x".repeat(1999));
 
         assertThat(feedbackField().getHelperText()).isEqualTo("1999/2000");
@@ -119,7 +118,7 @@ class FeedbackDialogTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
-    void aBlankTextIsNotSentAndTheFieldSaysWhy(String blank) {
+    void doesNotSendBlankTextAndShowsError(String blank) {
         feedbackField().setValue(blank);
 
         sendButton().click();
@@ -132,7 +131,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void anEmptyFieldIsNotMarkedWhenTheDialogOpensAgain() {
+    void clearsRequiredErrorWhenDialogReopens() {
         sendButton().click();
         closeButton().click();
 
@@ -142,7 +141,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aTextOverTheLimitStaysMarkedWhenTheDialogOpensAgain() {
+    void keepsLengthErrorWhenDialogReopens() {
         feedbackField().setValue("x".repeat(2001));
         closeButton().click();
 
@@ -157,7 +156,7 @@ class FeedbackDialogTest {
 
     @ParameterizedTest
     @MethodSource("rejectedInput")
-    void inputThatAFieldRejectsIsNotSentAndStays(String label, String input, String message) {
+    void doesNotSendInvalidInputAndKeepsIt(String label, String input, String message) {
         feedbackField().setValue("The chart is great.");
         field(label).setValue(input);
 
@@ -179,7 +178,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aTextOfExactly2000CharactersIsSent() {
+    void sendsTextOfMaxLength() {
         var text = "x".repeat(2000);
         feedbackField().setValue(text);
 
@@ -189,7 +188,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void overTheLimitPerAddressNothingIsSentAndTheTextStays() {
+    void doesNotSendOverRateLimitAndKeepsText() {
         when(feedbackLimit.admit(any())).thenReturn(false);
         feedbackField().setValue("The chart is great.");
 
@@ -206,7 +205,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void nothingCanBeChangedOrClosedUntilTheSendEnds() {
+    void locksDialogWhileSending() {
         dialog = dialogThatHoldsItsSends();
         feedbackField().setValue("The chart is great.");
 
@@ -233,7 +232,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aFailedSendKeepsTheTextAndSaysSoUntilTheDialogOpensAgain() {
+    void failedSendKeepsTextAndShowsErrorUntilReopen() {
         doThrow(new FeedbackNotSentException()).when(slackFeedback).send(any(), any(), any(), any());
         feedbackField().setValue("The chart is great.");
 
@@ -241,7 +240,7 @@ class FeedbackDialogTest {
 
         assertThat(dialog.isOpened()).isTrue();
         runBeforeResponse();
-        // an open dialog holds the notification
+        // Flow adds a notification to an open modal dialog, so the test looks for it there
         assertThat(components(Notification.class)).isEmpty();
         assertThat(feedbackField().getValue()).isEqualTo("The chart is great.");
         assertThat(sendError().isVisible()).isTrue();
@@ -258,7 +257,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aFailureAfterTheDialogOpensAgainIsNotASecondFailureInARow() {
+    void reopenResetsRepeatedFailureText() {
         doThrow(new FeedbackNotSentException()).when(slackFeedback).send(any(), any(), any(), any());
         feedbackField().setValue("The chart is great.");
         sendButton().click();
@@ -272,7 +271,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void rewritingTheTextHidesTheSendError() {
+    void editingTextHidesSendError() {
         doThrow(new FeedbackNotSentException()).when(slackFeedback).send(any(), any(), any(), any());
         feedbackField().setValue("The chart is great.");
         sendButton().click();
@@ -283,7 +282,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aSecondFailureInARowSaysThatTheFeedbackStillCouldNotBeSent() {
+    void secondFailureInRowShowsOtherText() {
         doThrow(new FeedbackNotSentException()).when(slackFeedback).send(any(), any(), any(), any());
         dialog = dialogThatHoldsItsSends();
         feedbackField().setValue("The chart is great.");
@@ -303,7 +302,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void anUnexpectedErrorUnlocksTheDialogAndShowsTheFailure() {
+    void unexpectedErrorUnlocksDialogAndShowsFailure() {
         doThrow(new IllegalStateException("a bug")).when(slackFeedback).send(any(), any(), any(), any());
         dialog = dialogThatHoldsItsSends();
         feedbackField().setValue("The chart is great.");
@@ -319,7 +318,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aPageClosedDuringASendIsIgnored() {
+    void ignoresPageClosedDuringSend() {
         dialog = dialogThatHoldsItsSends();
         feedbackField().setValue("The chart is great.");
         sendButton().click();
@@ -330,7 +329,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void aSentFeedbackClosesTheDialogClearsTheTextAndThanksTheVisitor() {
+    void successfulSendClosesDialogClearsTextAndShowsThanks() {
         feedbackField().setValue("The chart is great.");
 
         sendButton().click();
@@ -347,7 +346,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void theTextIsSentWithoutOuterSpaces() {
+    void sendsTextWithoutSurroundingWhitespace() {
         feedbackField().setValue("  The chart is great.  ");
 
         sendButton().click();
@@ -356,7 +355,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void theEmailGoesToTheTeamAndStaysAfterASend() {
+    void sendsEmailAndKeepsItAfterSend() {
         feedbackField().setValue("The chart is great.");
         emailField().setValue("visitor@example.com");
 
@@ -367,7 +366,7 @@ class FeedbackDialogTest {
     }
 
     @Test
-    void thePageIsTheOneWhereWritingStarted() {
+    void sendsPageWhereWritingStarted() {
         TestUi.showRoute(ui, "dashboard");
         feedbackField().setValue("The chart");
         TestUi.showRoute(ui, "orders");
@@ -386,7 +385,7 @@ class FeedbackDialogTest {
 
     @ParameterizedTest
     @CsvSource({"ai.demo.vaadin.com, 443, ai.demo.vaadin.com/dashboard", "localhost, 8080, localhost:8080/dashboard"})
-    void thePageStartsWithTheHostOfTheRequest(String serverName, int port, String page) {
+    void sendsPageWithHostOfRequest(String serverName, int port, String page) {
         var request = mock(VaadinServletRequest.class);
         when(request.getServerName()).thenReturn(serverName);
         when(request.getServerPort()).thenReturn(port);
@@ -399,12 +398,12 @@ class FeedbackDialogTest {
         verify(slackFeedback).send(any(), any(), eq(page), any());
     }
 
-    /** Sends run at once, on the test thread. */
+    /** Creates a dialog that runs each send immediately, on the test thread. */
     private FeedbackDialog newDialog() {
         return new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser, Runnable::run);
     }
 
-    /** An open dialog whose sends wait until {@link #runHeldSends()}. */
+    /** Creates and opens a dialog that holds each send until {@link #runHeldSends()}. */
     private FeedbackDialog dialogThatHoldsItsSends() {
         var holding = new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser, heldSends::add);
         holding.open();
@@ -434,7 +433,7 @@ class FeedbackDialogTest {
                 .orElseThrow();
     }
 
-    /** Found by place, not by text, because Send says "Sending…" while it sends. */
+    /** Returns the send button by its position, because its text is "Sending…" during a send. */
     private Button sendButton() {
         return components(Button.class).toList().getLast();
     }
@@ -465,13 +464,14 @@ class FeedbackDialogTest {
 
     /** Runs what Flow runs just before the response, such as adding a notification. */
     private void runBeforeResponse() {
-        // an open dialog then attaches its issue link, which reads the safe URL schemes from the configuration
+        // an open dialog attaches its issue link in this step, and the link reads the safe URL schemes from the
+        // configuration
         when(ui.getSession().getService().getDeploymentConfiguration())
                 .thenReturn(mock(DeploymentConfiguration.class, CALLS_REAL_METHODS));
         ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
     }
 
-    /** Flow adds it to the UI, because a sent feedback closes the dialog. */
+    /** Returns the notification. Flow adds it to the UI, because the dialog is closed after a successful send. */
     private Notification notification() {
         return ui.getChildren()
                 .filter(Notification.class::isInstance)
@@ -480,7 +480,7 @@ class FeedbackDialogTest {
                 .orElseThrow();
     }
 
-    /** The dialog's components of the given type, the footer's included. */
+    /** Returns the dialog's components of the given type, including the components in the footer. */
     private <T extends Component> Stream<T> components(Class<T> type) {
         return Stream.concat(
                         dialog.getElement().getChildren(),

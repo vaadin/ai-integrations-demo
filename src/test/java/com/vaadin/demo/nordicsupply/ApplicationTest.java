@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-/** What the application settles for every machine it runs on. */
+/** Checks the locale settings that must not depend on the machine or the browser. */
 @SpringBootTest
 class ApplicationTest {
 
@@ -17,13 +17,13 @@ class ApplicationTest {
     private I18NProvider locales;
 
     @Test
-    void theJvmLocaleIsPinnedSoThatSearchBehavesTheSameEverywhere() {
+    void setsJvmDefaultLocaleToRoot() {
         assertThat(Locale.getDefault()).isEqualTo(Locale.ROOT);
     }
 
-    /** Vaadin takes the session's locale and the page's {@code lang} from the one locale the provider offers. */
+    /** Vaadin uses the only provided locale for the session and for the {@code lang} attribute of the page. */
     @Test
-    void theScreenOffersOneLocaleWhateverTheBrowserAsksFor() {
+    void providesOnlyOneLocale() {
         assertThat(locales.getProvidedLocales()).containsExactly(Locale.of("en", "FI"));
     }
 }

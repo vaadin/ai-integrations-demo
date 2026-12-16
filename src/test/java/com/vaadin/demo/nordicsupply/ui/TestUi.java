@@ -20,29 +20,34 @@ import com.vaadin.flow.server.VaadinServiceEventBus;
 import com.vaadin.flow.server.VaadinSession;
 
 /**
- * A UI for the tests that drive an orchestrator: it has a session, locked by the test's thread, whose service runs
- * every {@code ui.access} at once on that thread. Held in a field by the test, since the current UI is kept only weakly
- * and a garbage collection would otherwise clear it mid-test. A model that answers on another thread has to be waited
- * for with the session unlocked, or its {@code ui.access} never gets in.
+ * Creates a {@link UI} with a Vaadin session for tests, for example for tests that run an {@code AiOrchestrator}.
+ * The test thread holds the session lock. The mocked service runs every {@code ui.access} command immediately on the
+ * calling thread.
+ * <p>
+ * A test must keep the UI in a field. Vaadin holds the current UI only through a weak reference, so a garbage
+ * collection could otherwise clear it during the test.
  */
 public final class TestUi {
 
     private TestUi() {}
 
-    /** A UI with a session, made current. */
+    /** Creates a UI with a session and sets it as the current UI. */
     public static UI withSession() {
         return withSession(new UI());
     }
 
     /**
-     * The given UI with a session, made current: for a test whose UI stands in for a part of its own, such as the
-     * page. A signal effect of the UI's components runs at once only while the thread holds the session's lock; under a
-     * UI without a session, it would be queued for {@code ui.access} and never run.
+     * Gives the UI a session and sets it as the current UI. Use this method when the test needs its own UI subclass
+     * or mock, for example to replace the page.
+     * <p>
+     * The session is also needed for signals. A signal effect of a component runs immediately only while the thread
+     * holds the session lock. Under a UI without a session, the effect would be queued for {@code ui.access} and
+     * would never run.
      */
     public static <T extends UI> T withSession(T ui) {
         var lock = new ReentrantLock();
         var service = mock(VaadinService.class);
-        // a real service always has one, and Flow reports data provider queries on it
+        // A real service always has an event bus, and Flow publishes data provider queries on it.
         when(service.getEventBus()).thenReturn(new VaadinServiceEventBus(service));
         when(service.accessSession(any(), any())).thenAnswer(call -> {
             call.getArgument(1, Command.class).execute();
@@ -61,8 +66,8 @@ public final class TestUi {
     }
 
     /**
-     * Makes the UI's browser name the given time zone, as the client details Flow receives when a UI is created do;
-     * the other details stay unknown.
+     * Sets the browser time zone of the UI. Flow normally receives it with the client details when a UI is created.
+     * All other client details stay {@code null}.
      */
     public static void inTimeZone(UI ui, String zoneId) {
         ui.getInternals()
@@ -71,9 +76,9 @@ public final class TestUi {
                         null, null, null));
     }
 
-    /** Makes a UI from {@link #withSession} show an empty view at the given path, as a navigation does. */
+    /** Makes a UI from {@link #withSession} show an empty view at the given path, like a navigation does. */
     public static void showRoute(UI ui, String path) {
-        // showRouteTarget reads the configuration, which the mocked service does not have
+        // showRouteTarget reads the deployment configuration, which the mocked service does not have.
         when(ui.getSession().getService().getDeploymentConfiguration()).thenReturn(mock(DeploymentConfiguration.class));
         ui.getInternals().showRouteTarget(new Location(path), new Div(), List.of());
     }

@@ -10,10 +10,10 @@ import org.springframework.data.repository.query.Param;
 
 import com.vaadin.demo.nordicsupply.domain.Customer;
 
-/** Customers: the list view. */
+/** Reads customers for the Customers list view and for the claim form. */
 public interface CustomerRepository extends JpaRepository<Customer, Integer> {
 
-    /** Rows of the Customers list. */
+    /** A row of the Customers list view. */
     record Row(
             String customerNumber,
             String name,
@@ -25,8 +25,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Integer> {
             boolean active) {}
 
     /**
-     * The rows of the customers in the given countries matching a {@link SearchTerms#like} term on name, number or
-     * city; every row of those countries for {@code ""}.
+     * Returns the customers in the given countries. {@code term} is a pattern from {@link SearchTerms#like} that is
+     * matched against the name, the customer number and the city. An empty term matches every customer.
      */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.CustomerRepository$Row(
@@ -39,14 +39,14 @@ public interface CustomerRepository extends JpaRepository<Customer, Integer> {
     Page<Row> search(@Param("term") String term, @Param("countries") List<String> countries, Pageable pageable);
 
     /**
-     * A customer to choose from: the name to show, and the number, city and mail domain that tell a message's sender
-     * apart.
+     * A customer as an option in the claim form. The customer number, the city and the email domain help to match a
+     * customer to the sender of a customer message.
      */
     record Option(Integer id, String customerNumber, String name, String city, String emailDomain) {}
 
     /**
-     * The customers in the given countries matching a {@link SearchTerms#like} term on name, number, city or mail
-     * domain, by name; every customer of those countries for {@code ""}.
+     * Returns the customers in the given countries as options, sorted by name. {@code term} is matched like in
+     * {@link #search}, and also against the email domain.
      */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.CustomerRepository$Option(

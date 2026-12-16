@@ -7,11 +7,13 @@ import com.vaadin.flow.i18n.I18NProvider;
 import org.springframework.stereotype.Component;
 
 /**
- * The one locale the application offers: English words with Finland's number and date conventions, the designs'
- * {@code 3 060}. Vaadin gives every session the locale its provider offers, writes it into the page's {@code lang}
- * and formats with it, whatever the machine or the browser is set to; the JVM default, pinned to {@code Locale.ROOT}
- * for the search, has no language to offer. The application has no translated texts, so a key is its own
- * translation.
+ * Provides the only locale of the application: English text with the number and date formats of Finland, for example
+ * {@code 3 060}. Vaadin gives every session a locale from its {@link I18NProvider}, writes it to the {@code lang}
+ * attribute of the page and formats with it. The locale of the browser and of the server do not matter.
+ * <p>
+ * The JVM default locale cannot be used for this. {@code Application} sets it to {@code Locale.ROOT} for the
+ * case-insensitive search, and that locale has no language. The application has no translations, so
+ * {@link #getTranslation} returns the key.
  */
 @Component
 public class DisplayLocale implements I18NProvider {

@@ -32,18 +32,22 @@ import com.vaadin.demo.nordicsupply.ui.views.ActivityLogView;
 import com.vaadin.demo.nordicsupply.ui.views.DashboardView;
 
 /**
- * The app shell, the layout of every view: a left rail with the Nordic Supply wordmark, the views that list themselves
- * with {@code @Menu} in the order they are to be tried, and at its foot the Give Feedback button, the Activity Log,
- * Help, the signed-in user, and the Vaadin mark. Give Feedback shows only with a valid Slack webhook URL. The log sits
- * at the foot on purpose, as the audit trail of what the views above it do, not as a place to start. There is no top
- * bar, because each view carries its own heading. Help opens the current view's readme, which also opens by itself on
- * the view's first visit in a session; Home has none, it is the readme, so Help is not shown there. The user entry
- * switches between the demo's users. Every view shown goes to the usage log, under the visit.
+ * The application layout that wraps every view. Its drawer contains the company name, the navigation and a footer.
+ * There is no top bar, because each view has its own heading.
+ * <p>
+ * The navigation lists the views that have a {@code @Menu} annotation, in the order of the annotation. The footer
+ * contains the Give Feedback button, the Activity Log link, the Help button, the user switcher and a link to
+ * vaadin.com. The Give Feedback button is added only when a valid Slack webhook URL is configured. The Activity Log
+ * link is in the footer because the log is the audit log of the other views and not a place to start.
+ * <p>
+ * The Help button opens the readme of the current view. The readme also opens automatically the first time a view is
+ * shown in a session. The Home view has no readme, so the Help button is hidden there. The user switcher selects one
+ * of the demo users. Every navigation is written to the usage log with the id of the session's {@link Visit}.
  */
 @Layout
 public class MainLayout extends AppLayout implements AfterNavigationObserver {
 
-    /** The company whose back office this is; every view is written for it. */
+    /** The name of the fictional company that the demo application belongs to. */
     public static final String COMPANY = "Nordic Supply";
 
     private final Help help;
@@ -72,7 +76,7 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         for (var entry : MenuConfiguration.getMenuEntries()) {
             var item = new SideNavItem(entry.title(), entry.menuClass(), new SvgIcon(entry.icon()));
             if (entry.menuClass() == DashboardView.class) {
-                // the entry the demo is built around, marked so that a visitor starts there
+                // The indicator marks the Dashboard as the view to start with.
                 item.setSuffixComponent(
                         new POIIndicator("Start here: the self-service dashboard the demo is built around"));
             }
@@ -94,16 +98,17 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
 
         addToDrawer(wordmark, scroller);
         if (slackFeedback.isOn()) {
-            // one dialog for the page, so that a closed dialog keeps the draft
+            // The page has one dialog instance, so a draft is still there when the user opens the dialog again.
             addToDrawer(new FeedbackButton(new FeedbackDialog(slackFeedback, feedbackLimit, visit, currentUser)));
         }
         addToDrawer(foot, help, new UserSwitcher(currentUser), powered);
     }
 
     /**
-     * Help follows the view that navigation has just shown, under the page title the view declares, and the usage log
-     * records the view by its route. Not {@code MenuConfiguration.getPageHeader}: that goes through the application's
-     * {@code PageTitleGenerator}, which adds the application's name for the browser tab.
+     * Updates the Help button for the view that the navigation has shown, and writes the view's route to the usage
+     * log. The title for the readme comes from the view's {@code @PageTitle} annotation.
+     * {@code MenuConfiguration.getPageHeader} is not suitable, because it uses the application's
+     * {@code PageTitleGenerator}, which adds the application name for the browser tab.
      */
     @Override
     public void afterNavigation(AfterNavigationEvent event) {

@@ -14,14 +14,17 @@ import reactor.core.publisher.Flux;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A model for the UI tests: it calls the tools it is given, in order, as a model would during a turn, answers every
- * prompt with the same reply, a text or a flux the test drives, and keeps the requests it was sent. A tool is one of
- * a controller's, or a {@code @Tool} method of an object given to {@link #withTools}, as a chat client's tools are,
- * called through Spring AI's own callback for it.
+ * An {@link LlmProvider} that replaces the model in the UI tests. For every request, it calls the given tools in
+ * order, like a model that calls tools during a request, and then returns the same reply. The reply is a fixed text
+ * or a {@link Flux} that the test controls. The provider also keeps the requests that it received.
+ * <p>
+ * A tool call first looks for the tool in the request, where a controller's tools are. Otherwise it uses a
+ * {@code @Tool} method of an object that was passed to {@link #withTools}, and calls it through Spring AI's
+ * {@link ToolCallback}, like a chat client does with its default tools.
  */
 public class ScriptedProvider implements LlmProvider {
 
-    /** A tool the model calls, and its arguments as JSON. */
+    /** A tool call that the provider makes: the tool's name and its arguments as JSON. */
     public record ToolCall(String name, String arguments) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -36,7 +39,7 @@ public class ScriptedProvider implements LlmProvider {
         this(Flux.just(reply), calls);
     }
 
-    /** A model whose reply the test drives: a flux that answers, waits or fails as the test says. */
+    /** Creates a provider whose reply the test controls. The {@link Flux} can emit text, wait or fail. */
     public ScriptedProvider(Flux<String> reply, ToolCall... calls) {
         this.reply = reply;
         this.calls = List.of(calls);
@@ -57,9 +60,9 @@ public class ScriptedProvider implements LlmProvider {
     }
 
     /**
-     * Gives the model the {@code @Tool} methods of the given objects, as a chat client's default tools are given.
+     * Registers the {@code @Tool} methods of the given objects, like the default tools of a chat client.
      *
-     * @return this model
+     * @return this provider
      */
     public ScriptedProvider withTools(Object... toolObjects) {
         tools = MethodToolCallbackProvider.builder()
@@ -81,12 +84,12 @@ public class ScriptedProvider implements LlmProvider {
         this.history = List.copyOf(history);
     }
 
-    /** The chat an orchestrator restored into the model's memory; empty when none was. */
+    /** Returns the conversation history that an orchestrator restored. Empty when it restored none. */
     public List<ChatMessage> history() {
         return history;
     }
 
-    /** The requests the orchestrator sent, oldest first. */
+    /** Returns the requests that the orchestrator sent, oldest first. */
     public List<LlmRequest> requests() {
         return requests;
     }

@@ -17,15 +17,15 @@ import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.util.Images;
 
 /**
- * The example documents are painted at start-up: six files, one per country, each a readable PDF or image of the
- * kind its tile says, and a region's account is offered the ones of its own countries.
+ * Checks the painted example documents: their order, their formats, the text layer of the PDFs, their size, and the
+ * filter by country.
  */
 class ExampleDocumentsTest {
 
     private static final ExampleDocuments documents = PaintedExamples.ALL;
 
     @Test
-    void thereIsOneExamplePerCountryInTheOrderTheyAreShown() {
+    void hasOneExamplePerCountryInDisplayOrder() {
         assertThat(documents.all())
                 .extracting(ExampleDocument::name, ExampleDocument::country)
                 .containsExactly(
@@ -38,25 +38,25 @@ class ExampleDocumentsTest {
     }
 
     @Test
-    void thePdfsHaveThePagesTheirTilesPromise() throws IOException {
+    void pdfsHaveExpectedPageCounts() throws IOException {
         assertThat(pagesOf("Damaged pallet.pdf")).isEqualTo(2);
         assertThat(pagesOf("Late delivery.pdf")).isEqualTo(1);
         assertThat(pagesOf("Pricing dispute.pdf")).isEqualTo(1);
         assertThat(documents.all()).filteredOn(ExampleDocument::isPdf).hasSize(3);
     }
 
-    /** A PDF carries its text under the page image, as an OCR'd scan does: print, handwriting and stamps alike. */
+    /** The invisible text layer of a PDF must contain the printed text, the handwriting and the stamps. */
     @Test
-    void thePdfsCarryTheTextTheirPagesShow() throws IOException {
+    void pdfsContainTextLayer() throws IOException {
         assertThat(text("Damaged pallet.pdf"))
                 .contains("SO-2026-006830", "Top layer crushed, stretch wrap torn.", "RECEIVED WITH REMARKS");
         assertThat(text("Late delivery.pdf")).contains("SH-2026-006877", "359.27 EUR");
         assertThat(text("Pricing dispute.pdf")).contains("Difference 15.98 x 48 = 767.04 EUR - please credit.");
     }
 
-    /** Text painted below a page's end would be in the PDF's text but not on its image. */
+    /** Text positioned outside the page would be in the text layer of the PDF but not visible on the page image. */
     @Test
-    void thePdfsTextLiesOnTheirPages() throws IOException {
+    void pdfTextIsInsidePageBounds() throws IOException {
         for (var name : List.of("Damaged pallet.pdf", "Late delivery.pdf", "Pricing dispute.pdf")) {
             try (var document = Loader.loadPDF(example(name).attachment().data())) {
                 var offPage = new ArrayList<String>();
@@ -76,7 +76,7 @@ class ExampleDocumentsTest {
     }
 
     @Test
-    void theImagesAreReadableAndSayWhatTheyAre() {
+    void imagesHaveExpectedFormatAndSize() {
         var screenshot = example("Missing cartons.png");
         var photo = example("Quality defect.jpg");
 
@@ -89,16 +89,16 @@ class ExampleDocumentsTest {
         assertThat(photo.isPdf()).isFalse();
     }
 
-    /** Every file is small enough to send to a model with the prompt, and not empty. */
+    /** The lower bound detects a file that is empty or almost empty. */
     @Test
-    void everyFileIsOfASizeToSend() {
+    void filesAreSmallEnoughToSendToModel() {
         for (var document : documents.all()) {
             assertThat(document.attachment().data().length).as(document.name()).isBetween(10_000, 2_000_000);
         }
     }
 
     @Test
-    void aRegionIsOfferedItsOwnCountriesExamplesAndTheHeadOfficeAllOfThem() {
+    void filtersExamplesByCountry() {
         assertThat(documents.forCountries(Scopes.FI_EE.countries()))
                 .extracting(ExampleDocument::name)
                 .containsExactly("Damaged pallet.pdf", "Wrong colour.png");
@@ -109,9 +109,9 @@ class ExampleDocumentsTest {
         assertThat(documents.forCountries(List.of())).isEmpty();
     }
 
-    /** The same page every time: the randomness of the handwriting and the signatures is seeded. */
+    /** The random effects of the handwriting and the signatures use fixed seeds, so the bytes must be identical. */
     @Test
-    void theDocumentsArePaintedTheSameEveryTime() {
+    void paintsIdenticalDocumentsEveryTime() {
         var again = new ExampleDocuments();
 
         for (int i = 0; i < documents.all().size(); i++) {

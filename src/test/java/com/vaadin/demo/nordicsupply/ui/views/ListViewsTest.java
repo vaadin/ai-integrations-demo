@@ -29,24 +29,24 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
 /**
- * Each list view asks its repository for the rows of the signed-in user's region in the order the view promises,
- * aligns its amounts, and carries a readme that names it and says what the list is.
+ * Tests the Orders, Customers and Products views: the region and the sort order of the repository query, the
+ * alignment of the number columns, and the readme.
  */
 class ListViewsTest {
 
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
 
-    /** The session, signed in as Lars, whose region is Finland and Estonia. */
+    /** The mocked session. Lars is the selected demo user, and his region is Finland and Estonia. */
     private final CurrentUser currentUser = mock(CurrentUser.class);
 
     @BeforeEach
-    void signedInAsLars() {
+    void selectLars() {
         when(currentUser.get()).thenReturn(LARS);
         when(currentUser.signal()).thenReturn(new SharedValueSignal<>(LARS));
     }
 
     @Test
-    void ordersAreTheRegionsNewestFirst() {
+    void ordersQueryUsesRegionAndSortsNewestFirst() {
         var orders = mock(SalesOrderRepository.class);
         when(orders.search(any(), any(), any())).thenReturn(Page.empty());
 
@@ -58,7 +58,7 @@ class ListViewsTest {
     }
 
     @Test
-    void customersAreTheRegionsByNameThenNumber() {
+    void customersQueryUsesRegionAndSortsByNameThenNumber() {
         var customers = mock(CustomerRepository.class);
         when(customers.search(any(), any(), any())).thenReturn(Page.empty());
 
@@ -70,7 +70,7 @@ class ListViewsTest {
     }
 
     @Test
-    void productsAreBySku() {
+    void productsQuerySortsBySku() {
         var products = mock(ProductRepository.class);
         when(products.search(any(), any())).thenReturn(Page.empty());
 
@@ -80,7 +80,7 @@ class ListViewsTest {
     }
 
     @Test
-    void eachListAlignsItsAmountsToTheEnd() {
+    void alignsNumberColumnsToEnd() {
         assertThat(numberColumns(new OrdersView(mock(SalesOrderRepository.class), currentUser)))
                 .containsExactly("Net (EUR)");
         assertThat(numberColumns(new CustomersView(mock(CustomerRepository.class), currentUser)))
@@ -90,7 +90,7 @@ class ListViewsTest {
     }
 
     @Test
-    void eachListCarriesAReadmeThatSaysWhatItListsAndWhatTheSearchMatches() {
+    void readmeSaysWhatViewListsAndThatUserCanSearch() {
         var readmes = List.of(
                 new OrdersView(mock(SalesOrderRepository.class), currentUser).readme(),
                 new CustomersView(mock(CustomerRepository.class), currentUser).readme(),
@@ -105,7 +105,7 @@ class ListViewsTest {
                                 assertThat(products).contains("all the products", "search for a particular product"));
     }
 
-    /** Fetches the first page the way the browser does when the view opens. */
+    /** Fetches the first page of the grid, like the browser does when the view opens. */
     private static void show(Component view) {
         grid(view)
                 .getDataProvider()

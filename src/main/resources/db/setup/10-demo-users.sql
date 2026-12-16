@@ -1,5 +1,6 @@
--- The demo users: which of the dataset's employees can be signed in, and the region each is responsible for.
--- An application with real accounts replaces this table with the roles of the authenticated user.
+-- The demo users. This table lists the employees of the dataset that the user switcher offers, and the region that
+-- each of them is responsible for. An application with real accounts uses the roles of the authenticated user
+-- instead of this table.
 CREATE TABLE scope_assignment (
     user_id INT PRIMARY KEY REFERENCES users (id),
     role_scope VARCHAR(16) NOT NULL

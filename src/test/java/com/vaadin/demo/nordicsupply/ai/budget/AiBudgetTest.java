@@ -32,14 +32,13 @@ import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
 import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Instance;
 
 /**
- * A turn is admitted while its address and the instance are within their caps, refused with a word to the visitor
- * otherwise, named by its cap; the day passes on the budget's clock, and a closed turn frees what it held. Every turn
- * and every refusal goes to the usage log with what was asked.
+ * Tests the limits of {@link AiBudget}, the deadline for open turns, and what the budget writes to the application log
+ * and the usage log.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class AiBudgetTest {
 
-    /** A clock the test moves forward. */
+    /** A clock that the test advances manually. */
     private static final class TestClock extends Clock {
         private Instant now = Instant.parse("2026-10-06T10:00:00Z");
 
@@ -69,7 +68,7 @@ class AiBudgetTest {
     private static final Caller LARS = new Caller(UUID.randomUUID(), "203.0.113.7");
     private static final Caller MAIJA = new Caller(UUID.randomUUID(), "198.51.100.2");
 
-    /** What the tests ask, unless one asks something of its own. */
+    /** The prompt of the requests that {@link #ask} creates. */
     private static final String QUESTION = "Late shipments last month, by week";
 
     private final TestClock clock = new TestClock();
@@ -83,7 +82,7 @@ class AiBudgetTest {
                 clock);
     }
 
-    /** The caller asks the feature the tests' question. */
+    /** Creates a request with the default prompt. */
     private static Request ask(Caller caller, String feature) {
         return new Request(caller, feature, QUESTION, List.of());
     }
@@ -98,14 +97,14 @@ class AiBudgetTest {
         return (Refusal) admission;
     }
 
-    /** A turn that ended with the model reporting the given tokens. */
+    /** Creates a successful response that reports the given total number of tokens. */
     private static ResponseEvent answered(int tokens) {
         return new ResponseEvent(
                 "Done.", null, new ResponseMetadata("stop", new ResponseMetadata.TokenUsage(tokens - 10, 10, tokens)));
     }
 
     @Test
-    void withinTheLimitsEveryTurnIsAdmitted() {
+    void allowsRequestsWithinLimits() {
         var budget = budget(ADDRESS, INSTANCE);
 
         assertThat(budget.admit(ask(LARS, "insights"))).isInstanceOf(Turn.class);
@@ -115,7 +114,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void anAddressOverItsDayCapWaitsForTomorrow() {
+    void rejectsAddressOverDailyLimitUntilNextDay() {
         var budget = budget(new Address(2, 3), INSTANCE);
         admitted(budget.admit(ask(LARS, "insights"))).abandon();
         admitted(budget.admit(ask(LARS, "insights"))).abandon();
@@ -124,16 +123,16 @@ class AiBudgetTest {
                 .isEqualTo(new Refusal(
                         "address.turns-per-day",
                         "You have reached today's limit of 2 questions; the AI is available to you again tomorrow."));
-        // another address is not held back by Lars's
+        // The limit of one address does not affect another address.
         assertThat(budget.admit(ask(MAIJA, "insights"))).isInstanceOf(Turn.class);
 
-        clock.advance(Duration.ofHours(14)); // past midnight in the clock's zone
+        clock.advance(Duration.ofHours(14)); // 10:00 plus 14 hours is past midnight in the clock's time zone
 
         assertThat(budget.admit(ask(LARS, "insights"))).isInstanceOf(Turn.class);
     }
 
     @Test
-    void theSessionsOfOneAddressShareItsCaps() {
+    void sessionsFromOneAddressShareLimits() {
         var budget = budget(new Address(2, 3), INSTANCE);
         var otherTab = new Caller(UUID.randomUUID(), LARS.address());
         admitted(budget.admit(ask(LARS, "insights"))).abandon();
@@ -146,7 +145,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void anIPv6AddressIsCountedByItsPrefix() {
+    void countsIpv6AddressByPrefix() {
         var budget = budget(new Address(1, 3), INSTANCE);
         admitted(budget.admit(ask(new Caller(UUID.randomUUID(), "2001:db8:1:2:aaaa::1"), "insights")))
                 .abandon();
@@ -158,7 +157,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void anAddressHasAFewTurnsUnderWayAtOnce() {
+    void rejectsAddressOverConcurrentLimit() {
         var budget = budget(new Address(120, 2), INSTANCE);
         var first = admitted(budget.admit(ask(LARS, "insights")));
         admitted(budget.admit(ask(LARS, "claims")));
@@ -173,13 +172,13 @@ class AiBudgetTest {
     }
 
     @Test
-    void theInstanceHasAsManyTurnsUnderWayAsItAffords() {
+    void rejectsRequestOverInstanceConcurrentLimit() {
         var budget = budget(ADDRESS, new Instance(3_000_000, 20_000, 1));
         var running = admitted(budget.admit(ask(LARS, "insights")));
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
                 .isEqualTo(new Refusal("instance.concurrent-turns", AiBudget.BUSY));
-        // being busy is a moment, not the day: the page shows no notice
+        // paused() does not report this limit, because it only lasts a moment. The page shows no notice.
         assertThat(budget.paused()).isEmpty();
 
         running.close(answered(100));
@@ -188,11 +187,12 @@ class AiBudgetTest {
     }
 
     @Test
-    void theInstanceStopsForTheDayAtItsTokenBudget() {
+    void rejectsRequestsOverDailyTokenLimitUntilNextDay() {
         var budget = budget(ADDRESS, new Instance(100, 20_000, 6));
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(60));
 
-        // under the budget still: the next turn starts, and may run over it
+        // The total of 60 is still under the limit of 100. The next request is allowed and takes the total over the
+        // limit.
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(60));
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
@@ -206,17 +206,17 @@ class AiBudgetTest {
     }
 
     /**
-     * A turn that ended without reported tokens may still have paid for model calls, a tool round before the call that
-     * failed for one: it counts for the allowance. A turn that never ran counts nothing.
+     * A failed request can have used tokens, for example in a round of tool calls before the model call that failed. So
+     * the budget counts the estimate for it. An abandoned turn counts nothing.
      */
     @Test
-    void aTurnWithoutReportedTokensCountsTheAllowance() {
+    void countsEstimateForTurnWithoutReportedTokens() {
         var budget = budget(ADDRESS, new Instance(100, 60, 6));
         admitted(budget.admit(ask(LARS, "insights"))).abandon();
         admitted(budget.admit(ask(LARS, "insights")))
                 .close(new ResponseEvent(null, new RuntimeException("down"), null));
 
-        // one allowance so far, under the budget
+        // The total is one estimate of 60, which is under the limit of 100.
         assertThat(budget.paused()).isEmpty();
 
         admitted(budget.admit(ask(LARS, "insights")))
@@ -226,7 +226,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void switchedOffNobodyGetsATurn() {
+    void rejectsAllRequestsWhenDisabled() {
         var budget = new AiBudget(
                 new AiBudgetProperties(false, 500, 20_000, DataSize.ofMegabytes(10), DEADLINE, ADDRESS, INSTANCE),
                 usage,
@@ -237,7 +237,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void aTurnClosedTwiceFreesItsSlotOnce() {
+    void closingTurnTwiceFreesSlotOnce() {
         var budget = budget(new Address(120, 1), INSTANCE);
         var first = admitted(budget.admit(ask(LARS, "insights")));
         first.close(answered(100));
@@ -248,11 +248,10 @@ class AiBudgetTest {
     }
 
     /**
-     * A refused request leaves no entry behind, however many fresh sessions ask from one address; an address is kept
-     * for an admitted turn alone, and dropped once it is idle since an earlier day and the addresses have grown many.
+     * A rejected request must not create a map entry. Otherwise many new sessions from one address could fill the map.
      */
     @Test
-    void refusedRequestsLeaveNoEntriesAndIdleOnesAreDropped() {
+    void tracksNoAddressForRejectedRequestsAndPrunesIdleAddresses() {
         var budget = budget(new Address(1, 3), INSTANCE);
         admitted(budget.admit(ask(LARS, "insights"))).abandon();
         for (int i = 0; i < 5000; i++) {
@@ -262,7 +261,7 @@ class AiBudgetTest {
 
         assertThat(budget.tracked()).isEqualTo(1);
 
-        // many sessions admitted today, each its own address: kept while the day lasts
+        // Entries that were used today are kept, even when the map has more than PRUNE_AT entries.
         for (int i = 0; i < AiBudget.PRUNE_AT; i++) {
             admitted(budget.admit(
                             ask(new Caller(UUID.randomUUID(), "10.0." + (i / 250) + "." + (i % 250)), "insights")))
@@ -277,12 +276,11 @@ class AiBudgetTest {
     }
 
     /**
-     * A turn whose end never comes is let go after the deadline, and not a moment before: its slots are freed and it
-     * is counted for the allowance. Nothing can stop its model work, so should its response arrive after all, the
-     * tokens it reports take the allowance's place, once; a response that arrives twice counts once.
+     * Covers a turn that passes the deadline. The slots become free exactly at the deadline and the estimate is
+     * counted. A late response replaces the estimate with the reported tokens. A second close does nothing.
      */
     @Test
-    void aTurnOpenPastTheDeadlineIsLetGoAndALateResponseIsStillCounted(CapturedOutput output) {
+    void letsGoOfTurnPastDeadlineAndCountsLateResponse(CapturedOutput output) {
         var budget = budget(new Address(120, 1), new Instance(130_000, 20_000, 6));
         var asked = ask(LARS, "insights");
         var late = admitted(budget.admit(asked));
@@ -300,7 +298,8 @@ class AiBudgetTest {
         late.close(response);
         late.close(answered(100_000));
 
-        // 100,000 counted in place of the 20,000, and once: 200,000 would be over the budget
+        // The total is 100,000, which is under the limit of 130,000. If the second close had counted again, the total
+        // would be 200,000.
         assertThat(budget.paused()).isEmpty();
         assertThat(output.getOut()).contains("AI turn answered late: feature=insights", "tokens=99990+10");
         verify(usage).turnEnded(asked, "answered late", response, DEADLINE);
@@ -311,16 +310,15 @@ class AiBudgetTest {
         assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
     }
 
-    /** A turn let go whose response fails after all keeps the allowance it was counted for. */
     @Test
-    void aTurnLetGoThatFailsLateKeepsTheAllowance() {
+    void keepsEstimateWhenLetGoTurnFailsLate() {
         var budget = budget(ADDRESS, new Instance(50_000, 20_000, 6));
         var late = admitted(budget.admit(ask(LARS, "insights")));
         clock.advance(DEADLINE);
         admitted(budget.admit(ask(MAIJA, "insights"))).abandon();
         late.close(new ResponseEvent(null, new RuntimeException("down"), null));
 
-        // the allowance once: 20,000 and 29,000 stay under 50,000, one more turn does not
+        // The estimate is counted once: 20,000 + 29,000 is under the limit of 50,000. One more turn reaches the limit.
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(29_000));
 
         assertThat(budget.paused()).isEmpty();
@@ -330,12 +328,8 @@ class AiBudgetTest {
         assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
     }
 
-    /**
-     * Every turn and every refusal is a line in the log: which visit, which feature, what became of it; never the
-     * question, nor the address it came from.
-     */
     @Test
-    void everyTurnAndEveryRefusalIsOneLineInTheLog(CapturedOutput output) {
+    void logsTurnsAndRejectionsWithoutPromptOrAddress(CapturedOutput output) {
         var budget = budget(new Address(1, 3), INSTANCE);
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(120));
         budget.admit(ask(LARS, "claims"));
@@ -349,12 +343,8 @@ class AiBudgetTest {
                 .doesNotContain("203.0.113.7");
     }
 
-    /**
-     * Every turn goes to the usage log with what was asked, how the turn ended and how long it took, and every refusal
-     * with its cap.
-     */
     @Test
-    void everyTurnAndEveryRefusalGoesToTheUsageLog() {
+    void recordsTurnsAndRejectionsInUsageLog() {
         var budget = budget(new Address(3, 3), INSTANCE);
         var chart = new Request(LARS, "insights", "Orders per month this year", List.of());
         var claim = new Request(
@@ -382,7 +372,7 @@ class AiBudgetTest {
     }
 
     @Test
-    void aCallerWithoutASessionOrAnAddressIsCountedToo() {
+    void countsCallerWithoutAddress() {
         var budget = budget(new Address(1, 3), INSTANCE);
         var unknown = new Caller(UUID.randomUUID(), null);
         admitted(budget.admit(ask(unknown, "insights"))).abandon();

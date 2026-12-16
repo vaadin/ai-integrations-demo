@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** How urgent a claim is. */
+/** The urgency of a claim. */
 public enum Priority {
     LOW,
     NORMAL,

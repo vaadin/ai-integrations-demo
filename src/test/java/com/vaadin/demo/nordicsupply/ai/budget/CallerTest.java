@@ -11,7 +11,6 @@ import com.vaadin.flow.server.VaadinRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** A caller is the visit, as the logs name it, and the current request's address, counted under its key. */
 class CallerTest {
 
     private static final UUID VISIT = UUID.randomUUID();
@@ -22,7 +21,7 @@ class CallerTest {
     }
 
     @Test
-    void theCurrentCallerIsTheVisitAndTheRequestsAddress() {
+    void readsAddressFromCurrentRequest() {
         var request = mock(VaadinRequest.class);
         when(request.getRemoteAddr()).thenReturn("203.0.113.7");
         CurrentInstance.set(VaadinRequest.class, request);
@@ -33,7 +32,7 @@ class CallerTest {
     }
 
     @Test
-    void withoutARequestTheAddressIsUnknown() {
+    void usesUnknownKeyWithoutRequest() {
         var caller = Caller.current(VISIT);
 
         assertThat(caller.visit()).isEqualTo(VISIT);
@@ -42,12 +41,12 @@ class CallerTest {
     }
 
     @Test
-    void anIPv4AddressIsItsOwnKeyAndAnIPv6AddressItsPrefix() {
+    void keysIpv4ByAddressAndIpv6ByPrefix() {
         assertThat(new Caller(VISIT, "203.0.113.7").addressKey()).isEqualTo("203.0.113.7");
         assertThat(new Caller(VISIT, "2001:db8:1:2:aaaa:bbbb:cccc:dddd").addressKey())
                 .isEqualTo("2001:db8:1:2::/64");
         assertThat(new Caller(VISIT, "fe80::1%eth0").addressKey()).isEqualTo("fe80:0:0:0::/64");
-        // an IPv4 address written the IPv6 way is an IPv4 address
+        // An IPv4-mapped IPv6 address is an IPv4 address, so it is not reduced to a prefix.
         assertThat(new Caller(VISIT, "::ffff:203.0.113.7").addressKey()).isEqualTo("::ffff:203.0.113.7");
         assertThat(new Caller(VISIT, "not:an:address").addressKey()).isEqualTo("not:an:address");
     }

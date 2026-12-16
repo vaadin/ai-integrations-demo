@@ -5,12 +5,13 @@ import java.util.List;
 import com.vaadin.flow.component.ai.common.AiAttachment;
 
 /**
- * A request for a turn: who asks, from which feature, and what, the prompt with its attachments. The budget admits or
- * refuses it, and the usage log records it with what became of it.
+ * The data of one AI request: the caller, the feature, the prompt and its attachments. {@link AiBudget} allows or
+ * rejects it, and {@link UsageLog} records it together with the outcome.
  *
- * @param caller who asks
- * @param feature the feature asking, as the logs name it
- * @param prompt what the model is asked, or {@code null} where a message was refused before a prompt was made of it
- * @param attachments what goes with the prompt, of which the usage log keeps only the names and sizes
+ * @param caller the session and IP address that the request comes from
+ * @param feature the name of the feature in the logs, {@code insights} or {@code claims}
+ * @param prompt the text for the model, or {@code null} when an uploaded message was rejected before a prompt was
+ *     created for it
+ * @param attachments the files sent with the prompt. The usage log records only their names and sizes.
  */
 public record Request(Caller caller, String feature, String prompt, List<AiAttachment> attachments) {}

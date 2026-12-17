@@ -14,7 +14,7 @@ import ch.qos.logback.core.rolling.RollingFileAppender;
 import ch.qos.logback.core.rolling.TimeBasedRollingPolicy;
 import ch.qos.logback.core.status.Status;
 import ch.qos.logback.core.status.StatusListener;
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import com.vaadin.flow.component.ai.provider.ResponseMetadata;
 import jakarta.annotation.PreDestroy;
@@ -223,7 +223,7 @@ public class UsageLog {
     }
 
     /** An attachment as the log keeps it: its name and its size, never what it holds. */
-    private static Map<String, Object> named(AIAttachment attachment) {
+    private static Map<String, Object> named(AiAttachment attachment) {
         var named = new LinkedHashMap<String, Object>();
         named.put("name", attachment.name());
         named.put("bytes", attachment.data().length);

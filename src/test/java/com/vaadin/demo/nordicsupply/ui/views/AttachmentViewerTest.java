@@ -8,7 +8,7 @@ import java.util.List;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasStyle;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.common.ConfidenceLevel;
 import com.vaadin.flow.component.ai.common.PageRegion;
 import com.vaadin.flow.component.ai.common.Rect;
@@ -143,7 +143,7 @@ class AttachmentViewerTest {
     void aTextMarksTheSnippetsItHas() {
         var message = "20 jackets came in Moss\nGreen, we ordered Midnight Blue.";
         var viewer = new AttachmentViewer(
-                new AIAttachment("Pasted text", "text/plain", message.getBytes(StandardCharsets.UTF_8)));
+                new AiAttachment("Pasted text", "text/plain", message.getBytes(StandardCharsets.UTF_8)));
 
         viewer.show(new ValueSource(
                 ConfidenceLevel.MEDIUM,

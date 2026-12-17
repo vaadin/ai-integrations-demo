@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-import com.vaadin.flow.component.ai.provider.DatabaseProvider;
+import com.vaadin.flow.component.ai.provider.QueryExecutor;
 import com.vaadin.flow.component.ai.provider.ToolException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,9 +35,9 @@ import com.vaadin.demo.nordicsupply.util.Errors;
  * countries of its scope. The connection is read on every query, so switching the user or the country takes effect
  * on the next question.
  */
-public class JdbcDatabaseProvider implements DatabaseProvider {
+public class JdbcQueryExecutor implements QueryExecutor {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JdbcDatabaseProvider.class);
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcQueryExecutor.class);
 
     /**
      * H2 functions a query may not call, refused by name with one sentence the model can act on in the same turn. The
@@ -136,7 +136,7 @@ public class JdbcDatabaseProvider implements DatabaseProvider {
     private final transient Supplier<JdbcTemplate> connection;
     private final String schema;
 
-    public JdbcDatabaseProvider(Supplier<JdbcTemplate> connection, PackData pack) {
+    public JdbcQueryExecutor(Supplier<JdbcTemplate> connection, PackData pack) {
         this.connection = connection;
         this.schema = schemaText(pack);
     }
@@ -185,7 +185,7 @@ public class JdbcDatabaseProvider implements DatabaseProvider {
             // else fails at the database
             return connection
                     .get()
-                    .query(con -> oneRowPastTheCap(con.prepareStatement(sql)), JdbcDatabaseProvider::rowsUpToTheCap);
+                    .query(con -> oneRowPastTheCap(con.prepareStatement(sql)), JdbcQueryExecutor::rowsUpToTheCap);
         } catch (DataAccessException e) {
             // the model can correct the query in the same turn; the log keeps the database's exception
             throw new ToolException("Query failed: " + forTheModel(e), e);

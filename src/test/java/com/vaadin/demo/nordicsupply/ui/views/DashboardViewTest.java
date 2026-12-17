@@ -11,8 +11,10 @@ import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +28,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.ai.common.ChatMessage;
+import com.vaadin.flow.component.ai.provider.LlmProvider;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.charts.Chart;
 import com.vaadin.flow.component.dashboard.Dashboard;
@@ -50,10 +53,10 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
-import com.vaadin.demo.nordicsupply.ai.LLMProviders;
+import com.vaadin.demo.nordicsupply.ai.LlmProviders;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider;
 import com.vaadin.demo.nordicsupply.ai.ScriptedProvider.ToolCall;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget;
 import com.vaadin.demo.nordicsupply.ai.budget.Budgets;
 import com.vaadin.demo.nordicsupply.config.PackData;
 import com.vaadin.demo.nordicsupply.config.ScopedConnections;
@@ -67,7 +70,7 @@ import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
-import com.vaadin.demo.nordicsupply.ui.components.AIPausedNotice;
+import com.vaadin.demo.nordicsupply.ui.components.AiPausedNotice;
 import com.vaadin.demo.nordicsupply.ui.components.CountryFilter;
 import com.vaadin.demo.nordicsupply.ui.components.InsightWidget;
 import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
@@ -78,7 +81,7 @@ import com.vaadin.demo.nordicsupply.ui.components.QueryPanel;
  */
 class DashboardViewTest {
 
-    private final LLMProviders providers = mock(LLMProviders.class);
+    private final LlmProviders providers = mock(LlmProviders.class);
     private final CurrentUser user = mock(CurrentUser.class);
     private final ScopedConnections connections = mock(ScopedConnections.class);
     private final SavedDashboards dashboards = mock(SavedDashboards.class);
@@ -136,7 +139,7 @@ class DashboardViewTest {
         return open(Budgets.budget());
     }
 
-    private DashboardView open(AIBudget budget) {
+    private DashboardView open(AiBudget budget) {
         var opened = new DashboardView(new PackData(), connections, providers, budget, user, dashboards, visit);
         ui.add(opened);
         return opened;
@@ -147,21 +150,24 @@ class DashboardViewTest {
     void thePageSaysWhenTheAIAnswersNobody() {
         var paused = open(Budgets.disabled());
 
-        assertThat(ComponentTree.descendants(paused).filter(AIPausedNotice.class::isInstance))
+        assertThat(ComponentTree.descendants(paused).filter(AiPausedNotice.class::isInstance))
                 .singleElement()
                 .satisfies(notice -> assertThat(notice.isVisible()).isTrue());
-        assertThat(ComponentTree.descendants(view).filter(AIPausedNotice.class::isInstance))
+        assertThat(ComponentTree.descendants(view).filter(AiPausedNotice.class::isInstance))
                 .singleElement()
                 .satisfies(notice -> assertThat(notice.isVisible()).isFalse());
     }
 
-    /** Every widget made from now on gets a model of its own from the supplier. */
+    /** Every widget made from now on gets a model of its own from the supplier, with the widget's tools. */
     private void modelAnswers(Supplier<ScriptedProvider> answering) {
-        when(providers.forChat(anyList())).thenAnswer(call -> {
-            var model = answering.get();
-            models.add(model);
-            return model;
-        });
+        // stubbed without calling the mock, whose answer so far would get no widget
+        doAnswer(call -> {
+                    var model = answering.get().withTools(call.getArgument(0, Object.class));
+                    models.add(model);
+                    return model;
+                })
+                .when(providers)
+                .forChat(any());
     }
 
     /** A saved table and its chat, as the dashboard keeps them. */
@@ -385,11 +391,12 @@ class DashboardViewTest {
         assertThat(chart.state()).isNotNull();
         assertThat(view.getChildren().toList()).containsSubsequence(dashboard(), panel());
         verify(dashboards, atLeastOnce()).forUser(8, ZoneId.of("Europe/Helsinki"));
-        verify(providers).forChat(savedTable().history());
+        verify(providers, times(2)).forChat(any(InsightWidget.class));
         verify(connections, never()).templateFor(argThat(scope -> !scope.equals(Scopes.FI_EE)));
         assertThat(models)
                 .hasSize(2)
                 .allSatisfy(model -> assertThat(model.requests()).isEmpty());
+        assertThat(models.getFirst().history()).isEqualTo(savedTable().history());
     }
 
     /** Save is disabled until the dashboard differs from the saved one. */
@@ -543,7 +550,7 @@ class DashboardViewTest {
     /** A question makes the dashboard differ at once, before the model has answered it. */
     @Test
     void aNewWidgetCanBeSavedBeforeItsAnswer() {
-        when(providers.forChat(anyList())).thenReturn(request -> Flux.never());
+        doReturn((LlmProvider) request -> Flux.never()).when(providers).forChat(any());
 
         ask("Late shipments last month");
 

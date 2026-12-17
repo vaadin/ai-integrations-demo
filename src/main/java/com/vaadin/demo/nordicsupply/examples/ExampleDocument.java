@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.examples;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
@@ -13,7 +13,7 @@ import com.vaadin.demo.nordicsupply.util.Pdfs;
  * @param kind what the file is, in a few words, shown under its name
  * @param country the customer's country, a value of the customers' {@code country} column
  */
-public record ExampleDocument(AIAttachment attachment, String kind, String country) {
+public record ExampleDocument(AiAttachment attachment, String kind, String country) {
 
     /** The file name, with its extension. */
     public String name() {

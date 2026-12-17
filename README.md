@@ -1,6 +1,6 @@
 # AI integrations demo
 
-A Vaadin 25.3 + Spring Boot application that shows the Vaadin AI components and Spring AI doing real work in an
+A Vaadin 25.4 + Spring Boot application that shows the Vaadin AI components and Spring AI doing real work in an
 application people recognise: the back office of **Nordic Supply**, a fictional outdoor-equipment wholesaler. Three
 business cases, each a view of its own: a self-service dashboard where a question becomes a widget, a claim form the
 assistant fills from a customer's message, and a supervised bulk change of the product catalogue.

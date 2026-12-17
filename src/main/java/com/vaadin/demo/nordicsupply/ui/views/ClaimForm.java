@@ -16,7 +16,7 @@ import com.vaadin.flow.component.HasLabel;
 import com.vaadin.flow.component.HasValue;
 import com.vaadin.flow.component.ItemLabelGenerator;
 import com.vaadin.flow.component.ai.common.ValueSource;
-import com.vaadin.flow.component.ai.form.FormAIController;
+import com.vaadin.flow.component.ai.form.FormAiController;
 import com.vaadin.flow.component.ai.form.ValueOptions;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -222,7 +222,7 @@ class ClaimForm extends Div {
     private final List<String> countries;
 
     /** The form's side of the AI; the sources of the values are in it. */
-    private final FormAIController controller;
+    private final FormAiController controller;
 
     /** The field in focus, whose value's source is shown, or {@code null}. */
     private HasValue<?, ?> focused;
@@ -275,7 +275,7 @@ class ClaimForm extends Div {
         var text = new FormRow();
         text.add(description, 6);
         fields.add(parties, delivery, complaint, request, text);
-        controller = new FormAIController(fields, binder);
+        controller = new FormAiController(fields, binder);
         configureAi();
 
         var create = new Button("Create Claim", e -> create());
@@ -294,7 +294,7 @@ class ClaimForm extends Div {
      *
      * @return the controller to hand the orchestrator
      */
-    FormAIController aiController() {
+    FormAiController aiController() {
         return controller;
     }
 

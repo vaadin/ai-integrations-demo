@@ -16,7 +16,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-import com.vaadin.flow.component.ai.common.AIAttachment;
+import com.vaadin.flow.component.ai.common.AiAttachment;
 import com.vaadin.flow.component.ai.orchestrator.ResponseListener.ResponseEvent;
 import com.vaadin.flow.component.ai.provider.ResponseMetadata;
 import org.junit.jupiter.api.Test;
@@ -25,11 +25,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.util.unit.DataSize;
 
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget.Admission;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget.Refusal;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudget.Turn;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudgetProperties.Address;
-import com.vaadin.demo.nordicsupply.ai.budget.AIBudgetProperties.Instance;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget.Admission;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget.Refusal;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudget.Turn;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Address;
+import com.vaadin.demo.nordicsupply.ai.budget.AiBudgetProperties.Instance;
 
 /**
  * A turn is admitted while its address and the instance are within their caps, refused with a word to the visitor
@@ -37,7 +37,7 @@ import com.vaadin.demo.nordicsupply.ai.budget.AIBudgetProperties.Instance;
  * and every refusal goes to the usage log with what was asked.
  */
 @ExtendWith(OutputCaptureExtension.class)
-class AIBudgetTest {
+class AiBudgetTest {
 
     /** A clock the test moves forward. */
     private static final class TestClock extends Clock {
@@ -76,9 +76,9 @@ class AIBudgetTest {
 
     private final UsageLog usage = mock(UsageLog.class);
 
-    private AIBudget budget(Address address, Instance instance) {
-        return new AIBudget(
-                new AIBudgetProperties(true, 500, 20_000, DataSize.ofMegabytes(10), DEADLINE, address, instance),
+    private AiBudget budget(Address address, Instance instance) {
+        return new AiBudget(
+                new AiBudgetProperties(true, 500, 20_000, DataSize.ofMegabytes(10), DEADLINE, address, instance),
                 usage,
                 clock);
     }
@@ -178,7 +178,7 @@ class AIBudgetTest {
         var running = admitted(budget.admit(ask(LARS, "insights")));
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
-                .isEqualTo(new Refusal("instance.concurrent-turns", AIBudget.BUSY));
+                .isEqualTo(new Refusal("instance.concurrent-turns", AiBudget.BUSY));
         // being busy is a moment, not the day: the page shows no notice
         assertThat(budget.paused()).isEmpty();
 
@@ -196,8 +196,8 @@ class AIBudgetTest {
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(60));
 
         assertThat(refused(budget.admit(ask(MAIJA, "insights"))))
-                .isEqualTo(new Refusal("instance.tokens-per-day", AIBudget.EXHAUSTED));
-        assertThat(budget.paused()).contains(AIBudget.EXHAUSTED);
+                .isEqualTo(new Refusal("instance.tokens-per-day", AiBudget.EXHAUSTED));
+        assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
 
         clock.advance(Duration.ofDays(1));
 
@@ -222,18 +222,18 @@ class AIBudgetTest {
         admitted(budget.admit(ask(LARS, "insights")))
                 .close(new ResponseEvent("Done.", null, new ResponseMetadata("stop", null)));
 
-        assertThat(budget.paused()).contains(AIBudget.EXHAUSTED);
+        assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
     }
 
     @Test
     void switchedOffNobodyGetsATurn() {
-        var budget = new AIBudget(
-                new AIBudgetProperties(false, 500, 20_000, DataSize.ofMegabytes(10), DEADLINE, ADDRESS, INSTANCE),
+        var budget = new AiBudget(
+                new AiBudgetProperties(false, 500, 20_000, DataSize.ofMegabytes(10), DEADLINE, ADDRESS, INSTANCE),
                 usage,
                 clock);
 
-        assertThat(refused(budget.admit(ask(LARS, "insights")))).isEqualTo(new Refusal("enabled", AIBudget.DISABLED));
-        assertThat(budget.paused()).contains(AIBudget.DISABLED);
+        assertThat(refused(budget.admit(ask(LARS, "insights")))).isEqualTo(new Refusal("enabled", AiBudget.DISABLED));
+        assertThat(budget.paused()).contains(AiBudget.DISABLED);
     }
 
     @Test
@@ -263,12 +263,12 @@ class AIBudgetTest {
         assertThat(budget.tracked()).isEqualTo(1);
 
         // many sessions admitted today, each its own address: kept while the day lasts
-        for (int i = 0; i < AIBudget.PRUNE_AT; i++) {
+        for (int i = 0; i < AiBudget.PRUNE_AT; i++) {
             admitted(budget.admit(
                             ask(new Caller(UUID.randomUUID(), "10.0." + (i / 250) + "." + (i % 250)), "insights")))
                     .abandon();
         }
-        assertThat(budget.tracked()).isGreaterThan(AIBudget.PRUNE_AT);
+        assertThat(budget.tracked()).isGreaterThan(AiBudget.PRUNE_AT);
 
         clock.advance(Duration.ofDays(1));
         admitted(budget.admit(ask(MAIJA, "insights"))).abandon();
@@ -308,7 +308,7 @@ class AIBudgetTest {
 
         next.close(answered(40_000));
 
-        assertThat(budget.paused()).contains(AIBudget.EXHAUSTED);
+        assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
     }
 
     /** A turn let go whose response fails after all keeps the allowance it was counted for. */
@@ -327,7 +327,7 @@ class AIBudgetTest {
 
         admitted(budget.admit(ask(LARS, "insights"))).close(answered(1_000));
 
-        assertThat(budget.paused()).contains(AIBudget.EXHAUSTED);
+        assertThat(budget.paused()).contains(AiBudget.EXHAUSTED);
     }
 
     /**
@@ -361,7 +361,7 @@ class AIBudgetTest {
                 LARS,
                 "claims",
                 "Fill in the claim form from the attached customer message.",
-                List.of(new AIAttachment(
+                List.of(new AiAttachment(
                         "Order 17.eml", "text/plain", "Three cartons missing.".getBytes(StandardCharsets.UTF_8))));
         var answer = answered(120);
         var failure = new ResponseEvent(null, new IllegalStateException("The model is down"), null);

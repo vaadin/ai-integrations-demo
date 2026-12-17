@@ -143,8 +143,8 @@ public class InsightWidget extends DashboardWidget {
      * @param type whether the widget answers with a chart or a table; it keeps that kind
      * @param title the widget's title until the model names it: the question that made it, or the saved title
      * @param db the model's way into the data, on the signed-in user's connection
-     * @param providerWithTools makes the model's provider, given the object whose {@code @Tool} methods the model may
-     *     call: the widget, which the model names it through
+     * @param providerWithTools creates the widget's {@link LlmProvider} from the object whose {@code @Tool} methods
+     *     the model may call; the widget passes itself, for its {@link #nameWidget} tool
      * @param guard what admits a question against the budget before it is sent, and closes the turn when it ends; a
      *     guard of this widget's own, as it serves one orchestrator
      * @param userName how the chat names the user's turns

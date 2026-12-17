@@ -4,5 +4,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.vaadin.demo.nordicsupply.domain.Staff;
 
-/** The employees, as the user switcher needs them. */
+/** Reads the employees. */
 public interface StaffRepository extends JpaRepository<Staff, Integer> {}

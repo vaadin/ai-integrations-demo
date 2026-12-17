@@ -20,11 +20,8 @@ import com.vaadin.demo.nordicsupply.ui.components.DataTable;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 
 /**
- * The activity log, the audit trail of the demo's AI: every turn a view sent to the model and every decision taken on
- * a result, newest first, from this visit alone. Within the visit an account manager reads their own rows and the
- * head office everyone's, the boundary of the lists drawn by the user, since a turn has an author and not a country.
- * The rail lists the view at its foot, apart from the views whose work it records. A row shows who did what where,
- * the start of its prompt and the tokens the turn took; a click opens its details with the rest.
+ * The Activity Log view, the audit log of the demo's AI features. It lists every AI request that a view sent to the
+ * model and every decision on a result, newest first.
  */
 @Route("activity")
 @PageTitle("Activity Log")
@@ -70,7 +67,6 @@ public class ActivityLogView extends PageView implements HasReadme {
                     "https://vaadin.com/docs/latest/flow/ai-support",
                     "Overview of the AI support"));
 
-    /** Token counts, grouped in the UI's locale. */
     private final NumberFormat counts = NumberFormat.getIntegerInstance(getLocale());
 
     public ActivityLogView(ActivityEntryRepository entries, CurrentUser currentUser, Visit visit) {
@@ -110,8 +106,8 @@ public class ActivityLogView extends PageView implements HasReadme {
     }
 
     /**
-     * A row's time as the chats show theirs: on the dataset's day, at the visitor's time of day. The log keeps the
-     * demo clock's time in Helsinki.
+     * The log stores the time of the demo clock in the Helsinki time zone. The view shows the same moment in the
+     * user's time zone, on the dataset's day.
      */
     private static LocalDateTime shown(LocalDateTime helsinki, DemoClock visitor) {
         var instant = visitor.onTheDatasetsDay(
@@ -119,7 +115,6 @@ public class ActivityLogView extends PageView implements HasReadme {
         return LocalDateTime.ofInstant(instant, visitor.getZone());
     }
 
-    /** What a row records: a turn of the AI, or a decision on its work, a person keeping it or a rule refusing it. */
     private static String event(Row row) {
         if (row.decision() == null) {
             return "AI turn";
@@ -131,10 +126,8 @@ public class ActivityLogView extends PageView implements HasReadme {
     }
 
     /**
-     * A row's details, shown below it when it is clicked: the texts too long for a cell, the prompt whole, what the
-     * model could see and the proposal or answer as the AI wrote it, then the rule that refused a prompt, the model
-     * and how the turn ended, which is almost always a plain stop. What a row has no value for is left out. A template the browser fills from the row's values, not a component per row: with
-     * components, the grid left the rows below a row that opened or closed in their old places for a second or two.
+     * The renderer is a Lit template and not a component renderer. With one component per row, the grid needed one
+     * or two seconds to move the rows below a row that opened or closed.
      */
     LitRenderer<Row> details() {
         return LitRenderer.<Row>of("""
@@ -154,7 +147,6 @@ public class ActivityLogView extends PageView implements HasReadme {
                 .withProperty("finishReason", Row::finishReason);
     }
 
-    /** The tokens a turn took, in and out, grouped as the lists group numbers; a decision took none. */
     private String tokens(Row row) {
         if (row.inputTokens() == null && row.outputTokens() == null) {
             return "";

@@ -26,9 +26,8 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.ui.MainLayout;
 
 /**
- * The entry page: what the demo is, cards for the views to try, Dashboard marked as the place to start, and cards that
- * lead to the documentation, the source and Vaadin Start. It is the readme of the application. Its greeting is dated
- * on the dataset's day, the demo's today, at the visitor's own time of day.
+ * The home page. It describes the demo and links to the Dashboard and Claims views, to the documentation, to the
+ * source code and to Vaadin Start.
  */
 @Route("")
 @PageTitle("Home")
@@ -88,7 +87,6 @@ public class HomeView extends PageView {
         add(about, tryTitle, cards, readMore, docs);
     }
 
-    /** A card that is one link to a view of the demo: a title and one line saying what to try there. */
     private static RouterLink tryCard(String title, Component badge, String text, Class<? extends Component> view) {
         var card = new Card();
         card.addThemeVariants(CardVariant.ELEVATED);
@@ -101,7 +99,6 @@ public class HomeView extends PageView {
         return link;
     }
 
-    /** A card that is one link, opening in a new tab: a title and one line saying what is there. */
     private static Anchor card(String title, String text, String href) {
         var card = new Card();
         card.setTitle(title, 3);

@@ -25,10 +25,6 @@ import org.junit.jupiter.api.Test;
 import com.vaadin.demo.nordicsupply.data.ActivityLog;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
-/**
- * An orchestrator's turn is recorded as it goes out, completed when it ends and again with what the model proposed,
- * and a refused prompt is recorded with its rule; the view's own hooks, wrapped, still run.
- */
 class TurnLogTest {
 
     private final ActivityLog log = mock(ActivityLog.class);
@@ -40,7 +36,7 @@ class TurnLogTest {
     }
 
     @Test
-    void aTurnIsRecordedAsItGoesOutWithTheNamesOfItsAttachments() {
+    void recordsPromptWithAttachmentNames() {
         var message = new AiAttachment("Wrong colour.png", "image/png", new byte[0]);
 
         turns.asked(new RequestEvent("Fill in the form.", "m1", List.of(message)));
@@ -54,7 +50,7 @@ class TurnLogTest {
     }
 
     @Test
-    void theEndOfATurnRecordsTheAnswerWhyTheModelStoppedAndTheTokens() {
+    void recordsResponseFinishReasonAndTokenUsage() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
 
         turns.ended(new ResponseEvent("A table of open claims.", null, new ResponseMetadata("STOP", usage(900, 40))));
@@ -62,9 +58,8 @@ class TurnLogTest {
         verify(log).ended(42L, "A table of open claims.", "STOP", 900, 40);
     }
 
-    /** A provider's message can quote the account's key, so the log keeps the kind of failure alone. */
     @Test
-    void aFailedTurnIsRecordedByTheKindOfFailureNeverItsMessage() {
+    void recordsErrorClassWithoutMessage() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
 
         turns.ended(new ResponseEvent("", new IllegalStateException("401: Incorrect API key sk-1234"), null));
@@ -72,9 +67,9 @@ class TurnLogTest {
         verify(log).ended(42L, "Failed: IllegalStateException", null, null, null);
     }
 
-    /** An interceptor that fails ends a turn that was never asked; the turn before it keeps what it had. */
+    /** When the interceptor throws, the orchestrator calls the response listener although no request started. */
     @Test
-    void aTurnEndsOnceAndATurnNeverAskedLeavesTheLastOneAlone() {
+    void ignoresResponseEventWithoutStartedRequest() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
         turns.ended(new ResponseEvent("Answer", null, null));
 
@@ -84,9 +79,8 @@ class TurnLogTest {
         verify(log, never()).ended(anyLong(), eq("Failed: UnsupportedOperationException"), any(), any(), any());
     }
 
-    /** The controller reports what the model proposed just after the turn has ended. */
     @Test
-    void whatTheModelProposedGoesToTheLatestTurnAfterItHasEnded() {
+    void recordsProposalOnLatestRequestAfterItEnded() {
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
         turns.ended(new ResponseEvent("Answer", null, null));
 
@@ -96,14 +90,14 @@ class TurnLogTest {
     }
 
     @Test
-    void nothingIsProposedBeforeATurnHasBeenAsked() {
+    void ignoresProposalBeforeFirstRequest() {
         turns.proposed("SELECT 1");
 
         verify(log, never()).proposed(anyLong(), anyString());
     }
 
     @Test
-    void aRefusedPromptIsRecordedWithItsRule() {
+    void recordsRejectedPromptWithRejectionMessage() {
         turns.refused("A very long question…", "A question can have at most 500 characters; this one has 600.");
 
         verify(log)
@@ -115,9 +109,8 @@ class TurnLogTest {
         verify(log, never()).asked(any(), any(), anyString(), anyString());
     }
 
-    /** The view's own request listener still runs, after the log has the prompt. */
     @Test
-    void aWrappedRequestListenerRecordsThePromptThenPassesTheEventOn() {
+    void wrappedRequestListenerRecordsPromptThenCallsViewListener() {
         var heard = new ArrayList<String>();
 
         turns.asking(event -> heard.add(event.getUserMessage()))
@@ -127,9 +120,8 @@ class TurnLogTest {
         assertThat(heard).containsExactly("Open claims");
     }
 
-    /** The view's own response listener still runs, after the log has the end of the turn. */
     @Test
-    void aWrappedResponseListenerRecordsTheEndThenPassesTheEventOn() {
+    void wrappedResponseListenerRecordsResponseThenCallsViewListener() {
         var heard = new ArrayList<String>();
         turns.asked(new RequestEvent("Open claims", "m1", List.of()));
 
@@ -139,9 +131,8 @@ class TurnLogTest {
         assertThat(heard).containsExactly("Answer");
     }
 
-    /** Whatever the view's rules refuse is recorded with the reason the chat gives, and no more of it than a question. */
     @Test
-    void aPromptTheRulesRefuseIsRecordedWithTheirReasonAndAtMostAQuestionsLength() {
+    void truncatesRejectedPromptTo500Characters() {
         var event = new RequestInterceptEvent("x".repeat(600), List.of());
 
         turns.refusing(prompt -> prompt.reject("Too long.")).intercept(event);
@@ -151,7 +142,7 @@ class TurnLogTest {
     }
 
     @Test
-    void aShortPromptTheRulesRefuseIsRecordedWhole() {
+    void recordsShortRejectedPromptCompletely() {
         turns.refusing(prompt -> prompt.reject("Over today's budget."))
                 .intercept(new RequestInterceptEvent("Open claims", List.of()));
 
@@ -159,14 +150,14 @@ class TurnLogTest {
     }
 
     @Test
-    void aPromptTheRulesLetThroughIsNotRecordedAsRefused() {
+    void doesNotRecordAllowedPromptAsRejected() {
         turns.refusing(prompt -> {}).intercept(new RequestInterceptEvent("Open claims", List.of()));
 
         verify(log, never()).refused(any(), any(), anyString(), any());
     }
 
     @Test
-    void aResultAPersonKeptIsRecordedAsTheirs() {
+    void recordsAppliedResult() {
         turns.applied("Customer: Aalborg Trekking ApS");
 
         verify(log).applied(author, ActivityView.CLAIM_FORM, "Customer: Aalborg Trekking ApS");

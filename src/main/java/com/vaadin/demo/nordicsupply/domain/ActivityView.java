@@ -1,9 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/**
- * The views that write to the activity log, by the names its {@code view_name} column holds, each with what its model
- * may read besides the prompt.
- */
+/** The views that write to the activity log. */
 public enum ActivityView {
     DASHBOARD(
             "Dashboard",
@@ -20,12 +17,10 @@ public enum ActivityView {
         this.modelCouldSee = modelCouldSee;
     }
 
-    /** The view's name in the rail. */
     public String label() {
         return label;
     }
 
-    /** What the view's model may read besides the prompt, in a sentence, as the log records it with every turn. */
     public String modelCouldSee() {
         return modelCouldSee;
     }

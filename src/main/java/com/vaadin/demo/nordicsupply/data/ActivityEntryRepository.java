@@ -13,10 +13,9 @@ import org.springframework.data.repository.query.Param;
 import com.vaadin.demo.nordicsupply.domain.ActivityEntry;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
-/** The activity log: written by {@link ActivityLog}, read one visit at a time by the Activity log view. */
+/** Stores the activity log. */
 public interface ActivityEntryRepository extends JpaRepository<ActivityEntry, Long> {
 
-    /** A row of the Activity log view: the entry with the employee's name joined in. */
     record Row(
             LocalDateTime occurredAt,
             String who,
@@ -32,9 +31,8 @@ public interface ActivityEntryRepository extends JpaRepository<ActivityEntry, Lo
             Integer outputTokens) {}
 
     /**
-     * The rows one visit wrote, of the employee with {@code userId} or, when it is null, of every employee the visit
-     * signed in as, matching a {@link SearchTerms#like} term on the prompt or the proposal; every such row for
-     * {@code ""}. The two are text columns of any length, which {@code lower} takes only as strings.
+     * The prompt and the proposal are {@code @Lob} columns. The query casts them to {@code String} because
+     * {@code lower} accepts only strings.
      */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.ActivityEntryRepository$Row(
@@ -48,7 +46,6 @@ public interface ActivityEntryRepository extends JpaRepository<ActivityEntry, Lo
     Page<Row> search(
             @Param("term") String term, @Param("visit") UUID visit, @Param("userId") Integer userId, Pageable pageable);
 
-    /** Deletes the rows one visit wrote, and forgets any of them already loaded. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from ActivityEntry a where a.visit = :visit")
     void deleteByVisit(@Param("visit") UUID visit);

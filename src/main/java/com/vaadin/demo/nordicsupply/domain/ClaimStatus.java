@@ -1,6 +1,6 @@
 package com.vaadin.demo.nordicsupply.domain;
 
-/** Where a claim stands. */
+/** The processing status of a claim. */
 public enum ClaimStatus {
     NEW,
     UNDER_REVIEW,

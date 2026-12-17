@@ -68,10 +68,6 @@ import com.vaadin.demo.nordicsupply.session.Visit;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 import com.vaadin.demo.nordicsupply.ui.components.AiPausedNotice;
 
-/**
- * The view offers the examples of the user's region to drag to the message area or click, each a document the view
- * accepts, and an email reaches the model as its text; the model reads a message on the demo's day.
- */
 class ClaimsViewTest {
 
     private static final SignedInUser HEAD_OFFICE = new SignedInUser(1, "Test User", Scopes.ALL);
@@ -79,32 +75,31 @@ class ClaimsViewTest {
 
     private static final ExampleDocuments EXAMPLES = PaintedExamples.ALL;
 
-    /** The event the upload's connector sends for a file the browser did not send. */
     private static final String FILE_REJECT = "file-reject";
 
-    /** Held here, since the current UI is kept only weakly and a garbage collection would clear it mid-test. */
+    /** The field keeps a strong reference to the UI, because {@code UI.setCurrent} holds it only weakly. */
     private final UI ui = new UI();
 
     @BeforeEach
-    void aUi() {
+    void setCurrentUi() {
         ui.setLocale(DisplayLocale.LOCALE);
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void theHeadOfficeIsOfferedEveryExampleAndEachDragsItself() {
+    void offersAllExamplesToHeadOfficeAsDragSources() {
         assertThat(examplesOf(viewFor(HEAD_OFFICE)))
                 .extracting(tile -> DragSource.configure(tile).getDragData())
                 .containsExactlyElementsOf(EXAMPLES.all());
     }
 
     @Test
-    void aRegionIsOfferedTheExamplesOfItsCountries() {
+    void offersOnlyExamplesOfUsersCountries() {
         assertThat(examplesOf(viewFor(NORTH)))
                 .extracting(
                         tile -> ((ExampleDocument) DragSource.configure(tile).getDragData()).name())
@@ -112,7 +107,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void everyExampleIsAFileTheViewAcceptsAsWhatItIs() {
+    void acceptsEveryExampleWithItsOwnMimeType() {
         assertThat(EXAMPLES.all()).allSatisfy(example -> {
             assertThat(ClaimsView.ACCEPTED).anyMatch(example.name()::endsWith);
             assertThat(ClaimsView.mimeTypeOf(example.name()))
@@ -121,7 +116,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void anEmailReachesTheModelAsTextAndTheOthersAsWhatTheyAre() {
+    void mapsEmailToPlainTextAndOtherFilesToTheirMimeType() {
         assertThat(ClaimsView.mimeTypeOf("Order 17.EML")).isEqualTo("text/plain");
         assertThat(ClaimsView.mimeTypeOf("note.txt")).isEqualTo("text/plain");
         assertThat(ClaimsView.mimeTypeOf("scan.pdf")).isEqualTo("application/pdf");
@@ -132,12 +127,8 @@ class ClaimsViewTest {
                         assertThat(ClaimsView.mimeTypeOf("file" + extension)).isNotBlank());
     }
 
-    /**
-     * A message is read on the dataset's day, which a message without a date of its own counts from, and not on the
-     * server's: the session context of the turn that reads it says so.
-     */
     @Test
-    void aMessageIsReadOnTheDatasetsDay() {
+    void sendsDemoDateAsSessionContext() {
         var withSession = TestUi.withSession();
         withSession.setLocale(DisplayLocale.LOCALE);
         var model = new ScriptedProvider("The form is filled in.");
@@ -155,16 +146,14 @@ class ClaimsViewTest {
                     .extracting(AiAttachment::name)
                     .containsExactly(
                             ((ExampleDocument) DragSource.configure(example).getDragData()).name());
-            // the session context, which the providers add to the user message for the model
             assertThat(request.sessionContext())
                     .contains("Current date and time: 2026-09-07T")
                     .contains("(Monday, Europe/Helsinki)");
         });
     }
 
-    /** The budget admits a message before it is read: refused, the visitor is told why and nothing reaches the model. */
     @Test
-    void aMessageTheBudgetRefusesIsAnsweredWithANoticeAndNeverReachesTheModel() {
+    void rejectsMessageWhenAiIsDisabled() {
         var withSession = TestUi.withSession();
         var model = new ScriptedProvider("The form is filled in.");
         var providers = mock(LlmProviders.class);
@@ -180,7 +169,6 @@ class ClaimsViewTest {
         assertThat(notices(withSession))
                 .containsExactly(
                         "The AI features are switched off right now; the rest of the application works as usual.");
-        // and the page said so before the click
         assertThat(pausedNoticeOf(view))
                 .satisfies(notice -> assertThat(notice.isVisible()).isTrue())
                 .extracting(AiPausedNotice::getText)
@@ -188,7 +176,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void thePageSaysNothingOfTheAIWhileItAnswers() {
+    void hidesPausedNoticeWhenAiIsEnabled() {
         assertThat(pausedNoticeOf(viewFor(HEAD_OFFICE)).isVisible()).isFalse();
     }
 
@@ -199,14 +187,11 @@ class ClaimsViewTest {
                 .orElseThrow();
     }
 
-    /**
-     * A turn is counted when its model request starts, one round trip after the message was chosen, not before: a
-     * browser that never answers that round trip holds no turn, so another tab of the same visitor is not held back.
-     */
+    /** The budget in this test allows one concurrent request per IP address. */
     @Test
-    void aMessageWhoseBrowserNeverAnswersHoldsNoTurn() {
+    void doesNotCountRequestWhenBrowserNeverResponds() {
         var withSession = TestUi.withSession();
-        // a provider serves one orchestrator: one per view
+        // Each view gets its own provider, because a provider serves one orchestrator.
         var goneModel = new ScriptedProvider("The form is filled in.");
         var stayingModel = new ScriptedProvider("The form is filled in.");
         var providers = mock(LlmProviders.class);
@@ -227,9 +212,8 @@ class ClaimsViewTest {
         assertThat(notices(withSession)).isEmpty();
     }
 
-    /** A pasted text is read as a message of its own; one over the cap is refused with the reason, before it is one. */
     @Test
-    void aPastedTextIsReadAsAMessageAndOneOverTheCapIsRefused() {
+    void sendsPastedTextAndRejectsTextOverLengthLimit() {
         var withSession = TestUi.withSession();
         var model = new ScriptedProvider("The form is filled in.");
         var providers = mock(LlmProviders.class);
@@ -254,9 +238,8 @@ class ClaimsViewTest {
                         .containsExactly(tuple("Pasted text", "text/plain")));
     }
 
-    /** A file the browser does not send, too large or of a kind the form does not take, is answered with the cap set. */
     @Test
-    void aFileTheBrowserRejectsIsAnsweredWithTheCapAsSet() {
+    void showsConfiguredSizeLimitWhenBrowserRejectsFile() {
         var withSession = TestUi.withSession();
         var providers = mock(LlmProviders.class);
         when(providers.forSingleTurns()).thenReturn(new ScriptedProvider("The form is filled in."));
@@ -270,12 +253,8 @@ class ClaimsViewTest {
                 .containsExactly("The AI reads emails, text files, PDFs and images of up to 300 KB.");
     }
 
-    /**
-     * Reading a message is a turn in the activity log, recorded with the message's name; the form as the AI left it is
-     * what the model proposed.
-     */
     @Test
-    void readingAMessageIsRecordedWithItsNameAndTheFormTheAiFilledIn() {
+    void logsRequestWithAttachmentNameAndFilledForm() {
         var withSession = TestUi.withSession();
         withSession.setLocale(DisplayLocale.LOCALE);
         var model = new ScriptedProvider(
@@ -305,9 +284,8 @@ class ClaimsViewTest {
         verify(log).proposed(5L, "Priority: Normal\nDescription: Two cartons missing.");
     }
 
-    /** Creating a claim is the user keeping what the form holds, the AI's values or their own. */
     @Test
-    void aCreatedClaimIsRecordedAsKept() {
+    void logsCreatedClaim() {
         var log = mock(ActivityLog.class);
         var view = viewFor(HEAD_OFFICE, new LlmProviders(ChatClient.builder(mock(ChatModel.class))), log);
         var withSession = TestUi.withSession();
@@ -334,7 +312,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void theReadmeSaysHowAMessageBecomesAClaim() {
+    void readmeHasExpectedSections() {
         assertThat(viewFor(HEAD_OFFICE).readmeSections())
                 .extracting(section -> section.content())
                 .satisfiesExactly(
@@ -346,7 +324,7 @@ class ClaimsViewTest {
     }
 
     @Test
-    void theReadmePointsAtTheDocumentationOfTheFormFillerAndOfAttachments() {
+    void readMoreLinksToFormFillerAndAttachmentDocs() {
         assertThat(viewFor(HEAD_OFFICE).readMore())
                 .extracting(link -> link.text())
                 .contains("AI Form Filler", "File attachments");
@@ -384,7 +362,6 @@ class ClaimsViewTest {
                 new Visit(log, Budgets.NO_USAGE_LOG));
     }
 
-    /** The notices shown on the UI, oldest first. */
     private static List<String> notices(UI ui) {
         return ui.getChildren()
                 .filter(Notification.class::isInstance)
@@ -392,7 +369,6 @@ class ClaimsViewTest {
                 .toList();
     }
 
-    /** Pastes text into the message area, as the browser reports a paste without files. */
     private static void paste(ClaimsView view, String text) {
         var zone = ComponentTree.descendants(view)
                 .filter(UploadDropZone.class::isInstance)
@@ -401,12 +377,12 @@ class ClaimsViewTest {
                 .getElement();
         var data = JsonMapper.builder().build().createObjectNode();
         data.put(ElementListenerMap.getEventDataKey(ClaimsView.CLIPBOARD_TEXT), text);
-        // the listener's filter, which the browser evaluates and sends along: no files in the paste
+        // The browser evaluates the listener's filter and sends the result with the event. The paste has no files.
         data.put("event.clipboardData.files.length === 0", true);
         zone.getNode().getFeature(ElementListenerMap.class).fireEvent(new DomEvent(zone, "paste", data));
     }
 
-    /** The browser reports a file it did not send, as the upload manager's connector on the view hears it. */
+    /** The event target is the upload manager's connector, which is a virtual child of the view. */
     private static void browserRejects(ClaimsView view, String fileName, String reason) {
         Iterable<StateNode> virtualChildren =
                 view.getElement().getNode().getFeature(VirtualChildrenList.class)::iterator;
@@ -424,7 +400,6 @@ class ClaimsViewTest {
         connector.getNode().getFeature(ElementListenerMap.class).fireEvent(new DomEvent(connector, FILE_REJECT, data));
     }
 
-    /** Each example tile's button, which reads the example when clicked and carries it when dragged. */
     private static List<Component> examplesOf(ClaimsView view) {
         return ComponentTree.descendants(view).filter(ClaimsViewTest::isExample).toList();
     }
@@ -442,12 +417,10 @@ class ClaimsViewTest {
                 .orElseThrow();
     }
 
-    /** The browser answers every pending call, and what the answers set up for the next response is run as well. */
     private static void browserAnswers(UI ui) {
         browserAnswers(ui, call -> true);
     }
 
-    /** The browser answers the given view's calls alone; the others are never answered, as by a browser that went. */
     private static void browserAnswersOnly(UI ui, ClaimsView view) {
         browserAnswers(ui, call -> call.getOwner() == view.getElement().getNode());
     }

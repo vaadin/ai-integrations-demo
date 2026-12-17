@@ -52,12 +52,11 @@
             <artifactId>vaadin-dev</artifactId>
             <optional>true</optional>
         </dependency>
-        <!-- The AI controllers (form, grid, chart); a commercial Vaadin subscription is required -->
+        <!-- Vaadin's AI controllers for forms, grids and charts. They require a commercial Vaadin subscription. -->
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-ai-extensions-flow</artifactId>
         </dependency>
-        <!-- The Dashboard widgets' charts and layout; commercial too -->
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-charts-flow</artifactId>
@@ -70,7 +69,6 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
-        <!-- Renders a PDF's pages as images, to show the pages the AI read and outline what it found on them -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>

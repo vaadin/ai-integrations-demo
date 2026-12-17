@@ -1,5 +1,5 @@
-/* a radio group as one pill of segments: the radio buttons without their circles, the chosen one raised. The group
-   is a surface of the fields' level only for its pill, which takes the colour; the group itself stays clear */
+/* The surface properties apply only to the pill (the group-field part), which uses the surface colour. The group
+   itself has no background. */
 vaadin-radio-group.segmented {
   --aura-surface-level: 4;
   --aura-surface-opacity: 0.7;
@@ -15,7 +15,7 @@ vaadin-radio-group.segmented {
     background: var(--aura-surface-color);
   }
 
-  /* one grid cell for the label: the circle's column and the gap after it go with the circle */
+  /* The label gets the only grid column. The column of the hidden circle and the gap after it are removed. */
   > vaadin-radio-button {
     flex: auto;
     min-width: 0;

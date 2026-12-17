@@ -35,26 +35,25 @@ import com.vaadin.demo.nordicsupply.util.Images;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
 /**
- * A customer message as the AI read it, with the places it took a value from outlined: a PDF's pages or an image, or
- * a text. The form filler reports each place as a region of a page in fractions of the page's width and height, so
- * an outline is placed in percent over the page and lands on the text the model saw at whatever size the page is
- * shown. A PDF is shown as images of its pages, rendered as the browser asks for them, as the model receives it too;
- * its outlines go on the
- * text the model names, where the PDF prints it ({@link PdfText}), since the model's own rectangle is an estimate. A
- * text has no pages; the snippets the model reports having read are marked in it where they occur.
+ * Shows a customer message and highlights the places that the AI read a form value from.
+ * <p>
+ * Vaadin's form filler reports the source of a value as text snippets. For a PDF or an image, each snippet has a
+ * region of a page, in fractions of the page width and height. The viewer draws an outline over the page image and
+ * positions it in percent.
+ * <p>
+ * The model only estimates the region. For a PDF, the viewer therefore searches for the snippet in the text of the
+ * PDF and outlines the position of that text (see {@link PdfText}). It uses the model's region when it does not find
+ * the text. A text message has no pages, so the viewer marks each snippet where it occurs in the text.
  */
 class AttachmentViewer extends Div {
 
     private static final Logger LOG = LoggerFactory.getLogger(AttachmentViewer.class);
 
-    /** The most pages of a PDF shown; a customer message is a page or two. */
     static final int MAX_PAGES = 10;
 
     /**
-     * A PDF cut to the pages the viewer shows, {@link #MAX_PAGES}, so that the model reads what the user sees and no
-     * more; any other message as it is.
-     *
-     * @throws java.io.UncheckedIOException for a PDF PDFBox cannot read
+     * Returns the attachment to send to the model. A PDF with more than {@link #MAX_PAGES} pages is cut to its first
+     * {@code MAX_PAGES} pages, so that the model reads the same pages as the user sees.
      */
     static AiAttachment shownPages(AiAttachment attachment) {
         if (!Pdfs.MIME_TYPE.equals(attachment.mimeType())) {
@@ -66,20 +65,18 @@ class AttachmentViewer extends Div {
                 : new AiAttachment(attachment.name(), attachment.mimeType(), pages);
     }
 
-    /** Twice the PDF's own 72 dots per inch: sharp on a high-density screen at the width the column gives it. */
     private static final float DPI = 144;
 
     private static final String SOURCE = "source";
 
     private final List<Div> pages = new ArrayList<>();
-    /** A PDF's text with where it is printed, to put an outline on the text it names; {@code null} for others. */
+    /** The text of a PDF, or {@code null} for an image or a text. */
     private final PdfText printed;
 
     private final Pre text;
     private final String plain;
     private final String geometry;
 
-    /** The source outlined now, or {@code null}. */
     private ValueSource shown;
 
     AttachmentViewer(AiAttachment attachment) {
@@ -106,7 +103,7 @@ class AttachmentViewer extends Div {
                 shape = geometry(document);
                 layout = PdfText.of(document, MAX_PAGES);
             } catch (IOException e) {
-                // the view reads a PDF before it shows it here, so this is not expected; the viewer then shows no pages
+                // Not expected, because ClaimsView reads the PDF before it creates the viewer.
                 LOG.warn("A PDF could not be read", e);
             }
             geometry = shape;
@@ -135,21 +132,12 @@ class AttachmentViewer extends Div {
         add(page);
     }
 
-    /**
-     * What the model is told of the attachment's shape, to place the regions it reports: its pages and their size,
-     * or an image's size in pixels; nothing for a text, or when the shape cannot be read.
-     */
     String geometry() {
         return geometry;
     }
 
-    /**
-     * Outlines where a value came from: each snippet's region on its page, coloured by how sure the model was, or for
-     * a text each snippet where it occurs; the model's reasoning is no place in the message, and is left out.
-     * {@code null} clears the outlines. The first outline is scrolled into view.
-     */
     void show(ValueSource source) {
-        // focus moving between fields the AI did not fill shows no source again and again
+        // The form reports a null source each time the focus moves between fields that the AI did not fill.
         if (Objects.equals(source, shown)) {
             return;
         }
@@ -166,13 +154,11 @@ class AttachmentViewer extends Div {
             return;
         }
         Div first = null;
-        // an outline's tooltip says why the value rests on it, which the outlined words themselves do not
         var reasoning = ValueSources.reasoning(source);
         for (var extract : ValueSources.snippets(source)) {
             if (extract.location() instanceof PageRegion region
                     && region.page() >= 1
                     && region.page() <= pages.size()) {
-                // on a PDF, where the text it names is printed; the model's own estimate where that is not found
                 var places = printed == null
                         ? List.of(region.rect())
                         : printed.find(extract.text(), region.page(), region.rect())
@@ -201,7 +187,6 @@ class AttachmentViewer extends Div {
         return box;
     }
 
-    /** The text again, with each snippet marked where it first occurs, whitespace and case aside. */
     private void mark(ValueSource source) {
         text.removeAll();
         var marks = new ArrayList<int[]>();
@@ -233,8 +218,8 @@ class AttachmentViewer extends Div {
     }
 
     /**
-     * A PDF page as a PNG image, rendered when the browser asks for it: outside the session's lock, and with nothing
-     * kept but the PDF.
+     * Creates a handler that renders one PDF page as a PNG image when the browser requests it. The rendering runs in
+     * the download request and does not hold the session lock.
      */
     private static DownloadHandler rendered(AiAttachment pdf, int page) {
         return DownloadHandler.fromInputStream(event -> {
@@ -246,7 +231,6 @@ class AttachmentViewer extends Div {
         });
     }
 
-    /** The pages and their size in points: one size for them all when they share it, each page's otherwise. */
     private static String geometry(PDDocument document) {
         var count = document.getNumberOfPages();
         var sizes = new ArrayList<String>();
@@ -269,7 +253,6 @@ class AttachmentViewer extends Div {
         return String.format(Locale.ROOT, "%.2f%%", fraction * 100);
     }
 
-    /** The outline's class for how sure the model was: {@code high}, {@code medium}, {@code low} or {@code unrated}. */
     private static String confidenceOf(ConfidenceLevel confidence) {
         return confidence == null ? "unrated" : confidence.name().toLowerCase(Locale.ROOT);
     }

@@ -11,7 +11,7 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser;
 import com.vaadin.demo.nordicsupply.ui.components.DataTable;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 
-/** The retail customers of the signed-in user's region by name, read-only. */
+/** Lists the customers in the region of the selected demo user, sorted by name. The view is read-only. */
 @Route("customers")
 @PageTitle("Customers")
 @Menu(title = "Customers", order = 4, icon = "icons/square-user.svg")

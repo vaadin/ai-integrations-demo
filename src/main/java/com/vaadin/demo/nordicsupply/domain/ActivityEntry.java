@@ -15,16 +15,13 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 /**
- * One row of the activity log: a turn sent to the model, or a decision taken on a result. A turn has the prompt as it
- * went out, what the model could see with it, the model, and once it has ended, what the model proposed or answered,
- * why it stopped and the tokens it took. A decision is a person's approval of a result or a rule's refusal of a
- * prompt, with the rule. Both name the visit that wrote them, the employee signed in, the view and the time.
+ * One entry of the activity log. A turn entry records one AI request. A decision entry records that a user applied
+ * an AI result, or that a rule rejected a prompt.
  */
 @Entity
 @Table(name = "activity_log")
 public class ActivityEntry {
 
-    /** What was decided on a result: kept by a person, or refused by a rule. */
     public enum Decision {
         APPLIED,
         REJECTED
@@ -83,7 +80,6 @@ public class ActivityEntry {
         this.view = view;
     }
 
-    /** A turn as it leaves for the model. */
     public static ActivityEntry turn(
             LocalDateTime at,
             UUID visit,
@@ -99,7 +95,6 @@ public class ActivityEntry {
         return entry;
     }
 
-    /** A decision on a result: what was kept or refused, and for a refusal the rule. */
     public static ActivityEntry decision(
             LocalDateTime at,
             UUID visit,
@@ -117,10 +112,6 @@ public class ActivityEntry {
         return entry;
     }
 
-    /**
-     * How the turn ended: the model's answer, or why it failed, which stays unless the turn proposed something, and
-     * why the model stopped and the tokens the turn took, each {@code null} when the provider did not say.
-     */
     public void end(String answer, String finishReason, Integer inputTokens, Integer outputTokens) {
         if (proposal == null) {
             proposal = answer;
@@ -130,7 +121,6 @@ public class ActivityEntry {
         this.outputTokens = outputTokens;
     }
 
-    /** What the model proposed in the turn, in place of its answer. */
     public void propose(String proposal) {
         this.proposal = proposal;
     }

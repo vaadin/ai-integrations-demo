@@ -16,18 +16,14 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 
 /**
- * The text of a PDF's pages with where each character is, to outline a snippet exactly where it is printed. The
- * form filler reports where it read a value as a rectangle it estimates from the page's image, which on a page of
- * small print is often a line off; the snippet it reports is the text it read, so the outline is placed on that text
- * instead, and the estimate only picks among the places where the text occurs. Rectangles are in fractions of the
- * page, as the model's are.
+ * The text of a PDF's pages with the position of each character. {@link AttachmentViewer} uses it to outline a
+ * snippet exactly where the text is on the page, because the model only estimates the rectangle of a snippet.
  */
 final class PdfText implements Serializable {
 
-    /** A little room around the glyphs, in points, so that an outline does not touch the text. */
     private static final float PADDING = 1.5f;
 
-    /** One page: its text, whitespace collapsed to single spaces, and each character's box, {@code null} for a space. */
+    /** Whitespace is collapsed to single spaces. The box of a space is {@code null}. */
     private record Page(String text, List<Rect> boxes) implements Serializable {}
 
     private final List<Page> pages;
@@ -36,7 +32,6 @@ final class PdfText implements Serializable {
         this.pages = pages;
     }
 
-    /** The text of the document's first {@code maxPages} pages. */
     static PdfText of(PDDocument document, int maxPages) throws IOException {
         var stripper = new Stripper();
         stripper.setSortByPosition(true);
@@ -47,14 +42,6 @@ final class PdfText implements Serializable {
                 .toList());
     }
 
-    /**
-     * Where the snippet is printed on the page, a box per line it runs over, at the occurrence nearest the estimate;
-     * empty when the page does not have the snippet.
-     *
-     * @param page 1-based, as the form filler counts
-     * @param estimate the model's rectangle, which picks among several occurrences
-     * @return the snippet's boxes, in fractions of the page, top to bottom
-     */
     Optional<List<Rect>> find(String snippet, int page, Rect estimate) {
         var pattern = ValueSources.pattern(snippet);
         if (pattern.isEmpty() || page < 1 || page > pages.size()) {
@@ -78,7 +65,6 @@ final class PdfText implements Serializable {
         return Optional.ofNullable(nearest);
     }
 
-    /** The boxes of a run of characters joined into one per line: characters on a line share their baseline. */
     private static List<Rect> lines(List<Rect> characters) {
         var lines = new ArrayList<Rect>();
         for (var box : characters) {
@@ -109,7 +95,6 @@ final class PdfText implements Serializable {
         return dx * dx + dy * dy;
     }
 
-    /** Collects each page's characters and their boxes as the text is laid out, spaces collapsed. */
     private static final class Stripper extends PDFTextStripper {
 
         private static final class Collected {
@@ -134,7 +119,7 @@ final class PdfText implements Serializable {
                     space(page);
                     continue;
                 }
-                // a ligature is one position for several characters; each of them gets its box
+                // A ligature is one text position with several characters. Each character gets the same box.
                 var box = box(position);
                 for (int i = 0; i < unicode.length(); i++) {
                     page.text.append(unicode.charAt(i));
@@ -160,15 +145,11 @@ final class PdfText implements Serializable {
             }
         }
 
-        /**
-         * A glyph's box from its baseline and font size, in fractions of the page, top-left origin, cut to the page;
-         * {@code null} for a glyph that lies off it.
-         */
         private static Rect box(TextPosition position) {
             var width = position.getPageWidth();
             var height = position.getPageHeight();
             var size = position.getFontSizeInPt();
-            // kept on the page, which a rectangle has to be
+            // A Rect must be inside the page, so the coordinates are clamped to it.
             var left = Math.clamp(position.getXDirAdj() - PADDING, 0, width);
             var right = Math.clamp(position.getXDirAdj() + position.getWidthDirAdj() + PADDING, 0, width);
             var top = Math.clamp(position.getYDirAdj() - size * 0.8f - PADDING, 0, height);

@@ -13,7 +13,7 @@ public class FeedbackButton extends Button {
         title.addClassName("title");
         var hint = new Span("Tell the Vaadin team about this demo");
         hint.addClassName("hint");
-        // Button has no method to add child components
+        // Button has no method to add child components.
         getElement().appendChild(title.getElement(), hint.getElement());
         addThemeVariants(ButtonVariant.PRIMARY);
         addClassName("feedback-button");

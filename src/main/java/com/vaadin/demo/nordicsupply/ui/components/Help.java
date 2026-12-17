@@ -13,12 +13,11 @@ import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.demo.nordicsupply.session.ShownReadmes;
 
 /**
- * The rail's Help button, which opens the current view's readme, with the documentation it links to, in a
- * {@link ReadmePopover}. The rail tells it which view is showing and under what title; every view gets
- * {@code first-visit} for four seconds the first time it is shown since the browser page was loaded, while a view
- * with a readme also shows the button and opens the readme by itself once per session. A view without one, Home, has
- * no Help: the page is the readme. The popover is anchored to this button but is not its child: Flow adds it to the
- * page, so it shows even when the rail is folded away on a small window.
+ * The Help button in the navigation drawer. It opens the readme of the current view in a {@link ReadmePopover}. The
+ * readme also opens automatically once per session, three seconds after the view is shown for the first time.
+ * <p>
+ * {@code follow} also sets the CSS class {@code first-visit} on a view for three seconds, the first time the view is
+ * shown after the browser page was loaded. The stylesheets use the class for the entry animations.
  */
 public class Help extends Button {
 
@@ -29,10 +28,6 @@ public class Help extends Button {
     private final BiConsumer<UI, Runnable> firstVisitScheduler;
     private final Set<String> visited = new HashSet<>();
 
-    /**
-     * @param shownReadmes the readmes the session has already opened by itself
-     * @param popover the popover the readmes open in
-     */
     public Help(ShownReadmes shownReadmes, ReadmePopover popover) {
         this(shownReadmes, popover, Help::openAfterFirstVisit);
     }
@@ -46,10 +41,6 @@ public class Help extends Button {
         popover.setTarget(this);
     }
 
-    /**
-     * Follows the view the rail shows, under its page title: marks its first visit, shows the button for a view with
-     * a readme, opens that readme on the first visit, and closes a readme still open from the view before.
-     */
     public void follow(Component view, String title) {
         var readme = view instanceof HasReadme withReadme ? withReadme.readme() : null;
         var sections =

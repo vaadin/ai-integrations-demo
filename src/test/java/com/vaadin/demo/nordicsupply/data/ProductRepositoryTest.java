@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 
-/** The product queries against the dataset as generated. */
 @SpringBootTest
 class ProductRepositoryTest {
 
@@ -17,7 +16,7 @@ class ProductRepositoryTest {
     private ProductRepository products;
 
     @Test
-    void anEmptyTermMatchesEveryProductWithItsCurrentPrice() {
+    void emptyTermMatchesEveryProductWithCurrentPrice() {
         var rows = products.search("", ALL).getContent();
 
         assertThat(rows).hasSize(3_202).allSatisfy(row -> {
@@ -27,9 +26,9 @@ class ProductRepositoryTest {
         });
     }
 
-    /** Its price changes on 1 October; the list keeps the price of the dataset's day, whatever the calendar says. */
+    /** The price of this product changes on 1 October 2026. */
     @Test
-    void theListPriceIsThePriceOnTheDatasetsDay() {
+    void listPriceIsPriceOnDatasetDate() {
         var rows = products.search(SearchTerms.like("AUR-ACC-0023"), ALL).getContent();
 
         assertThat(rows)
@@ -38,21 +37,21 @@ class ProductRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheSku() {
+    void termMatchesSku() {
         var rows = products.search(SearchTerms.like("ALV-KIT-0001"), ALL).getContent();
 
         assertThat(rows).singleElement().satisfies(row -> assertThat(row.sku()).isEqualTo("ALV-KIT-0001"));
     }
 
     @Test
-    void aTermMatchesTheName() {
+    void termMatchesName() {
         var rows = products.search(SearchTerms.like("footprint"), ALL).getContent();
 
         assertThat(rows).hasSize(78).allSatisfy(row -> assertThat(row.name()).containsIgnoringCase("footprint"));
     }
 
     @Test
-    void aTermMatchesTheSupplier() {
+    void termMatchesSupplier() {
         var rows = products.search(SearchTerms.like("Älv Outdoor"), ALL).getContent();
 
         assertThat(rows)
@@ -61,7 +60,7 @@ class ProductRepositoryTest {
     }
 
     @Test
-    void aTermMatchesTheCategory() {
+    void termMatchesCategory() {
         var rows = products.search(SearchTerms.like("Camp Kitchen"), ALL).getContent();
 
         assertThat(rows)

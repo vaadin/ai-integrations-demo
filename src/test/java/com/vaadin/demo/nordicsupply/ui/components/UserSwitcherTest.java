@@ -24,26 +24,18 @@ import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
-/**
- * The rail's user entry, a button, names the signed-in user, lets the session switch to another demo user, and reloads
- * the page when the session switches.
- */
 class UserSwitcherTest {
 
     private static final SignedInUser TEST_USER = new SignedInUser(1, "Test User", Scopes.ALL);
     private static final SignedInUser LARS = new SignedInUser(8, "Lars Nygaard", Scopes.FI_EE);
 
-    /** The session's signal, as the session bean would hold it. */
     private final SharedValueSignal<SignedInUser> signedIn = new SharedValueSignal<>(TEST_USER);
 
     private final CurrentUser currentUser = mock(CurrentUser.class);
 
     private final Page page = mock(Page.class);
 
-    /**
-     * The current UI, held here since Flow keeps it only weakly; the entry is attached to it so its effect runs, and
-     * a mock of its browser page shows whether it reloads.
-     */
+    /** The test holds the UI in a field, because Flow keeps the current UI only as a weak reference. */
     private final UI ui = new UI() {
         @Override
         public Page getPage() {
@@ -52,7 +44,7 @@ class UserSwitcherTest {
     };
 
     @BeforeEach
-    void aUi() {
+    void setUpUiAndCurrentUser() {
         TestUi.withSession(ui);
         when(currentUser.all()).thenReturn(List.of(TEST_USER, LARS));
         when(currentUser.signal()).thenReturn(signedIn.asReadonly());
@@ -66,11 +58,10 @@ class UserSwitcherTest {
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
-    /** The entry as the rail shows it on the page, with this user signed in. */
     private UserSwitcher switcher(SignedInUser user) {
         signedIn.set(user);
         var switcher = new UserSwitcher(currentUser);
@@ -79,12 +70,12 @@ class UserSwitcherTest {
     }
 
     @Test
-    void theButtonNamesTheSignedInUser() {
+    void showsNameOfSelectedUser() {
         assertThat(switcher(LARS).getText()).isEqualTo("Lars Nygaard");
     }
 
     @Test
-    void theListOffersEveryDemoUserWithTheSignedInOneChosen() {
+    void listsAllDemoUsersWithSelectedUserAsValue() {
         switcher(LARS);
         var users = users();
 
@@ -93,7 +84,7 @@ class UserSwitcherTest {
     }
 
     @Test
-    void anEmployeeIsShownWithTheirNameAndRegion() {
+    void showsNameAndRegionOfEachUser() {
         switcher(TEST_USER);
         var users = users();
 
@@ -108,7 +99,7 @@ class UserSwitcherTest {
     }
 
     @Test
-    void choosingAnotherUserSignsTheSessionInAsThemAndReloadsThePage() {
+    void selectingUserChangesSessionUserAndReloadsPage() {
         switcher(TEST_USER);
 
         users().setValue(LARS);
@@ -117,9 +108,8 @@ class UserSwitcherTest {
         verify(page).reload();
     }
 
-    /** Another tab of the session switches it; this tab's page reloads too. */
     @Test
-    void aSwitchInAnotherTabReloadsThePage() {
+    void reloadsPageWhenAnotherTabSwitchesUser() {
         switcher(TEST_USER);
 
         signedIn.set(LARS);
@@ -127,12 +117,8 @@ class UserSwitcherTest {
         verify(page).reload();
     }
 
-    /**
-     * Another tab of the session can switch it after this one was drawn, so a tab can name a user the session has
-     * left. Choosing the session's user there is still a choice: the tab reloads as them.
-     */
     @Test
-    void aTabLeftBehindByAnotherTabReloadsAsTheUserChosen() {
+    void selectingSessionUserInOutdatedTabReloadsPage() {
         switcher(TEST_USER);
         var users = users();
         when(currentUser.get()).thenReturn(LARS);
@@ -143,12 +129,8 @@ class UserSwitcherTest {
         verify(page).reload();
     }
 
-    /**
-     * In the rail, the list would be hidden with it when it folds away on a small window, and a list left open there
-     * would hold the page unseen.
-     */
     @Test
-    void theListIsOnThePageNotInTheRail() {
+    void addsPopoverToUiNotToButton() {
         var switcher = switcher(TEST_USER);
 
         assertThat(switcher.getChildren()).noneMatch(Popover.class::isInstance);
@@ -156,7 +138,7 @@ class UserSwitcherTest {
     }
 
     @Test
-    void aListStillOpenClosesWhenTheViewChanges() {
+    void closesOpenPopoverOnNavigation() {
         var switcher = switcher(TEST_USER);
         popover().open();
 
@@ -165,7 +147,6 @@ class UserSwitcherTest {
         assertThat(popover().isOpened()).isFalse();
     }
 
-    /** The list's popover, which Flow adds to the page once the entry is on it. */
     private Popover popover() {
         return (Popover)
                 ui.getChildren().filter(Popover.class::isInstance).findFirst().orElseThrow();

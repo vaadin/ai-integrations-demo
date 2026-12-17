@@ -24,11 +24,6 @@ import org.springframework.core.env.StandardEnvironment;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Every event is one line of JSON in the day's file, with the fields the team reads back: the visit, what was asked,
- * and what became of it, never the caller's address or what an attachment holds. A day's file goes after ninety
- * days, and without a directory nothing is written.
- */
 class UsageLogTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -43,9 +38,9 @@ class UsageLogTest {
     private UsageLog usage;
 
     @AfterEach
-    void closed() {
+    void closeUsageLog() {
         if (usage != null) {
-            // the file has to be closed before the directory can go, on Windows
+            // On Windows the temporary directory can only be deleted after the file is closed.
             usage.close();
         }
     }
@@ -55,7 +50,6 @@ class UsageLogTest {
         return usage;
     }
 
-    /** The events written so far, closing the file first. */
     private List<Map<String, Object>> events() throws IOException {
         usage.close();
         var lines = Files.readAllLines(dir.resolve("usage-" + LocalDate.now() + ".jsonl"), UTF_8);
@@ -65,7 +59,7 @@ class UsageLogTest {
     }
 
     @Test
-    void aVisitAndTheViewsItOpensAreEvents() throws IOException {
+    void writesVisitAndViewEvents() throws IOException {
         var usage = writing();
 
         usage.visitStarted(VISIT);
@@ -86,7 +80,7 @@ class UsageLogTest {
     }
 
     @Test
-    void anAnsweredTurnKeepsItsPromptTokensAndDuration() throws IOException {
+    void writesPromptTokensAndDurationOfAnsweredTurn() throws IOException {
         var usage = writing();
         var answered = new ResponseEvent(
                 "Done.", null, new ResponseMetadata("STOP", new ResponseMetadata.TokenUsage(30_000, 400, 30_400)));
@@ -114,9 +108,8 @@ class UsageLogTest {
                 .containsEntry("error_message", null);
     }
 
-    /** A failure keeps its exception's class and message; an attachment only its name and size. */
     @Test
-    void aFailedTurnKeepsItsExceptionAndItsAttachmentsByNameAndSize() throws IOException {
+    void writesExceptionOfFailedTurnAndOnlyNameAndSizeOfAttachments() throws IOException {
         var usage = writing();
         var message = new AiAttachment("Order 17.eml", "text/plain", "Three cartons missing.".getBytes(UTF_8));
 
@@ -147,9 +140,8 @@ class UsageLogTest {
                 .doesNotContain("cartons");
     }
 
-    /** A refusal names its cap, and keeps a long prompt's first 500 characters, as the activity log does. */
     @Test
-    void aRefusalNamesItsCapAndKeepsTheFirst500CharactersOfAPrompt() throws IOException {
+    void writesLimitOfRejectionAndCutsPromptTo500Characters() throws IOException {
         var usage = writing();
 
         usage.refused(new Request(CALLER, "insights", "x".repeat(800), List.of()), "max-question-length");
@@ -177,11 +169,11 @@ class UsageLogTest {
     }
 
     @Test
-    void aFileOlderThanNinetyDaysIsDeletedAndANewerOneKept() throws IOException {
+    void deletesFilesOlderThanNinetyDays() throws IOException {
         var old = Files.writeString(dir.resolve("usage-" + LocalDate.now().minusDays(100) + ".jsonl"), "{}\n");
         var recent = Files.writeString(dir.resolve("usage-" + LocalDate.now().minusDays(10) + ".jsonl"), "{}\n");
 
-        // the deletion runs in the background as the log starts, and closing waits for it
+        // Logback deletes old files in the background when the log starts. close() waits for the deletion.
         writing().close();
 
         assertThat(old).doesNotExist();
@@ -189,7 +181,7 @@ class UsageLogTest {
     }
 
     @Test
-    void withoutADirectoryNothingIsWritten() {
+    void writesNothingWithoutDirectory() {
         var off = new UsageLog("", "gpt-test", null);
 
         assertThatCode(() -> {
@@ -200,9 +192,8 @@ class UsageLogTest {
                 .doesNotThrowAnyException();
     }
 
-    /** A directory that cannot be written stops the start, rather than losing every event. */
     @Test
-    void aDirectoryThatCannotBeWrittenStopsTheStart() throws IOException {
+    void failsOnStartWhenDirectoryIsNotWritable() throws IOException {
         var file = Files.writeString(dir.resolve("not-a-directory"), "");
 
         assertThatThrownBy(() -> new UsageLog(file.resolve("usage").toString(), "gpt-test", new StandardEnvironment()))

@@ -10,7 +10,7 @@ import com.vaadin.demo.nordicsupply.data.ProductRepository.Row;
 import com.vaadin.demo.nordicsupply.ui.components.DataTable;
 import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 
-/** The product catalogue by SKU with the list price of the dataset's day, read-only. */
+/** Lists the products with their current list prices, sorted by SKU. The view is read-only. */
 @Route("products")
 @PageTitle("Products")
 @Menu(title = "Products", order = 5, icon = "icons/package.svg")

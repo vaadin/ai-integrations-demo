@@ -11,20 +11,14 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.examples.PaintedExamples;
 
-/**
- * A snippet is found where the PDF prints it, whitespace and case aside, on the lines it runs over, at the occurrence
- * nearest the model's estimate; a snippet the page does not have is not found. The damaged pallet example has an
- * exported email as its first page and a scanned delivery note, written on by hand and stamped, as its second.
- */
 class PdfTextTest {
 
-    /** Anywhere on the page: no occurrence is preferred. */
     private static final Rect ANYWHERE = new Rect(0.5, 0.5, 0.01, 0.01);
 
     private static PdfText damagedPallet;
 
     @BeforeAll
-    static void theDamagedPalletExample() throws IOException {
+    static void loadDamagedPalletExample() throws IOException {
         var example = PaintedExamples.named("Damaged pallet.pdf");
         try (var document = Loader.loadPDF(example.attachment().data())) {
             damagedPallet = PdfText.of(document, AttachmentViewer.MAX_PAGES);
@@ -32,7 +26,7 @@ class PdfTextTest {
     }
 
     @Test
-    void aSnippetOnOneLineIsOneBoxWithinThePage() {
+    void returnsOneBoxForSnippetOnOneLine() {
         var boxes = damagedPallet.find("KA9456355659", 2, ANYWHERE).orElseThrow();
 
         assertThat(boxes).singleElement().satisfies(box -> {
@@ -44,8 +38,9 @@ class PdfTextTest {
     }
 
     @Test
-    void aSnippetOverALineBreakIsABoxPerLine() {
-        // over a line break the text itself has: where a paragraph wraps depends on the platform's fonts
+    void returnsOneBoxPerLineForSnippetAcrossLineBreak() {
+        // The snippet contains a line break that is part of the text. A wrapped paragraph would not work, because
+        // the position of the wrap depends on the platform's fonts.
         var boxes = damagedPallet
                 .find("Ridge Sport & Fritid Oy Kauppakatu 5", 1, ANYWHERE)
                 .orElseThrow();
@@ -55,21 +50,21 @@ class PdfTextTest {
     }
 
     @Test
-    void handwritingAndStampsAreFoundAsWellAsPrint() {
+    void findsHandwritingAndStampText() {
         assertThat(damagedPallet.find("2 cartons wet - 6 jackets damaged", 2, ANYWHERE))
                 .hasValueSatisfying(boxes -> assertThat(boxes).hasSize(1));
         assertThat(damagedPallet.find("RECEIVED WITH REMARKS", 2, ANYWHERE)).isPresent();
     }
 
     @Test
-    void caseAndWhitespaceDoNotMatter() {
+    void ignoresCaseAndWhitespace() {
         assertThat(damagedPallet.find("top LAYER   crushed,\nstretch wrap torn", 2, ANYWHERE))
                 .isPresent();
     }
 
     @Test
-    void ofSeveralOccurrencesTheOneNearestTheEstimateIsTaken() {
-        // the shipment is named in the subject, in the attachment's name and in the message
+    void picksOccurrenceNearestToEstimate() {
+        // The shipment number occurs in the subject, in the attachment name and in the message body.
         var subject = new Rect(0.6, 0.05, 0.2, 0.02);
         var message = new Rect(0.2, 0.6, 0.2, 0.02);
         var top = damagedPallet.find("SH-2026-007291", 1, subject).orElseThrow();
@@ -79,7 +74,7 @@ class PdfTextTest {
     }
 
     @Test
-    void aSnippetThePageDoesNotHaveIsNotFound() {
+    void returnsEmptyForSnippetNotOnPage() {
         assertThat(damagedPallet.find("SO-2026-999999", 1, ANYWHERE)).isEmpty();
         assertThat(damagedPallet.find("RECEIVED WITH REMARKS", 1, ANYWHERE)).isEmpty();
         assertThat(damagedPallet.find("SO-2026-006830", 3, ANYWHERE)).isEmpty();

@@ -8,13 +8,11 @@ import org.springframework.data.repository.query.Param;
 
 import com.vaadin.demo.nordicsupply.domain.CustomerContact;
 
-/** The people at the customers: who can report a claim. */
+/** Reads the contact persons of customers. */
 public interface CustomerContactRepository extends JpaRepository<CustomerContact, Integer> {
 
-    /** A contact to choose from: the name to show, and the role and address that tell a message's sender apart. */
     record Option(Integer id, String name, String role, String email) {}
 
-    /** The contacts of one customer, the primary one first, then by name. */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.CustomerContactRepository$Option(
                 p.id, concat(p.firstName, ' ', p.lastName), p.role, p.email)

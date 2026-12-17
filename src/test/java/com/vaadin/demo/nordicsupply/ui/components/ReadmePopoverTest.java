@@ -17,9 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * The popover shows the readme it is given, its additional sections, and the documentation the view links to.
- */
 class ReadmePopoverTest {
 
     private static final String ORDERS = "The order list.";
@@ -27,21 +24,21 @@ class ReadmePopoverTest {
 
     private final ReadmePopover popover = new ReadmePopover();
 
-    /** Held here: the current UI is kept only weakly, so a garbage collection would otherwise clear it mid-test. */
+    /** Flow keeps the current UI only as a weak reference. This field keeps the UI alive during a test. */
     private final UI ui = new UI();
 
     @BeforeEach
-    void aUi() {
+    void setCurrentUi() {
         UI.setCurrent(ui);
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void showOpensThePopoverWithTheReadmesAccessibleTitleAndText() {
+    void showOpensPopoverWithAriaLabelAndReadme() {
         popover.show("Orders", ORDERS, List.of(), List.of());
 
         assertThat(popover.isOpened()).isTrue();
@@ -50,7 +47,7 @@ class ReadmePopoverTest {
     }
 
     @Test
-    void showingAnotherReadmeReplacesTheTitleAndText() {
+    void showReplacesAriaLabelAndReadme() {
         popover.show("Orders", ORDERS, List.of(), List.of());
 
         popover.show("Products", PRODUCTS, List.of(), List.of());
@@ -60,7 +57,7 @@ class ReadmePopoverTest {
     }
 
     @Test
-    void additionalReadmeSectionsAreAccordionPanels() {
+    void showsSectionsAsAccordionPanels() {
         popover.show(
                 "Claims",
                 "Process claims.",
@@ -79,9 +76,8 @@ class ReadmePopoverTest {
                 .containsExactly("Upload a document.", "Review every field.");
     }
 
-    /** The links open in a new tab, so the demo stays where it is; each one says what the page has for the view. */
     @Test
-    void theLinksAreListedUnderReadMoreAsBlankTargetAnchorsWithTheirNotes() {
+    void listsLinksWithNotesAndBlankTarget() {
         popover.show(
                 "Dashboard",
                 "The dashboard.",
@@ -103,7 +99,7 @@ class ReadmePopoverTest {
     }
 
     @Test
-    void aReadmeWithoutLinksHasNoReadMoreAndAReadmeWithThemReplacesTheLast() {
+    void hidesReadMoreWhenNextReadmeHasNoLinks() {
         popover.show("Insights", "The dashboard.", List.of(), List.of(new HasReadme.Link("A", "https://a", "a")));
 
         popover.show("Orders", ORDERS, List.of(), List.of());

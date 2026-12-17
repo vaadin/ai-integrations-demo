@@ -17,19 +17,12 @@ import java.util.Random;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
 /**
- * Paints one page of an example document with Java2D: lines of text, paragraphs that wrap, rules and boxes,
- * handwriting, a stamp, a signature, and the effects that make a page look scanned or photographed. The pages are
- * bitmaps painted at start-up, so the repository holds no binary documents and what each one says can be read in
- * {@link ExampleDocuments}. Everything random, the jitter of the handwriting and the strokes of a signature, comes
- * from a seeded generator, so the same page is painted every time.
- * <p>
- * Every run of text painted is also recorded where it lies on the page, so that a PDF of the page carries it as its
- * text, the way a scan that went through OCR does ({@link Pdfs#fromPages}); the claim view outlines a value's source
- * on that text.
+ * Paints one page of an example document with Java2D, so the repository contains no binary documents. The painter
+ * records the position of every piece of text that it draws. {@link Pdfs#fromPages} adds this text to the PDF as an
+ * invisible text layer.
  */
 final class DocumentPainter {
 
-    /** The resolution the pages are painted at: an A4 page at 150 dpi, a scan's. */
     static final float DPI = 150f;
 
     static final int A4_WIDTH = 1240;
@@ -39,16 +32,12 @@ final class DocumentPainter {
     static final Color GREY = new Color(0x6b, 0x6b, 0x6b);
     static final Color RULE = new Color(0xcf, 0xcf, 0xcf);
     static final Color PAPER = Color.WHITE;
-    /** A blue ballpoint pen. */
     static final Color PEN = new Color(0x1f, 0x3a, 0x93);
-    /** A red ink stamp. */
     static final Color STAMP = new Color(0xb7, 0x1c, 0x1c);
-    /** A yellow highlighter. */
     static final Color HIGHLIGHTER = new Color(0xff, 0xee, 0x58, 0x90);
 
     private static final float LINE_SPACING = 1.45f;
     private static final float HANDWRITING_TILT_DEGREES = -1.2f;
-    /** How askew a scanned page lies on the platen. */
     private static final double SCAN_TILT_DEGREES = 0.7;
 
     private final BufferedImage image;
@@ -56,11 +45,6 @@ final class DocumentPainter {
     private final Random random;
     private final List<Pdfs.Run> runs = new ArrayList<>();
 
-    /**
-     * A blank page of the given size, filled with the background.
-     *
-     * @param seed what the randomness of the page starts from; the same seed paints the same page
-     */
     DocumentPainter(int width, int height, Color background, long seed) {
         image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         g = image.createGraphics();
@@ -73,7 +57,6 @@ final class DocumentPainter {
         random = new Random(seed);
     }
 
-    /** An A4 page of white paper. */
     static DocumentPainter a4(long seed) {
         return new DocumentPainter(A4_WIDTH, A4_HEIGHT, PAPER, seed);
     }
@@ -98,12 +81,10 @@ final class DocumentPainter {
         return new Font(Font.MONOSPACED, Font.PLAIN, size);
     }
 
-    /** The width of a text in a font, to place what follows it or to right-align it. */
     int widthOf(String text, Font font) {
         return g.getFontMetrics(font).stringWidth(text);
     }
 
-    /** One line of text, its baseline at {@code y}. */
     DocumentPainter text(String text, int x, int y, Font font, Color color) {
         g.setFont(font);
         g.setColor(color);
@@ -112,17 +93,10 @@ final class DocumentPainter {
         return this;
     }
 
-    /** One line of text ending at {@code right}. */
     DocumentPainter textRight(String text, int right, int y, Font font, Color color) {
         return text(text, right - widthOf(text, font), y, font, color);
     }
 
-    /**
-     * A paragraph wrapped to the width, a line break in the text starting a new line. The first line's baseline is
-     * at {@code y}.
-     *
-     * @return the baseline of the line that would follow the paragraph, to continue from
-     */
     int paragraph(String text, int x, int y, int width, Font font, Color color) {
         int baseline = y;
         for (var line : wrap(text, width, font)) {
@@ -132,11 +106,6 @@ final class DocumentPainter {
         return baseline;
     }
 
-    /**
-     * Paragraphs one under another, with the gap between each, as {@link #paragraph} paints them.
-     *
-     * @return the baseline that would follow the last paragraph and a gap, to continue from
-     */
     int paragraphs(int x, int y, int width, Font font, Color color, int gap, String... texts) {
         int baseline = y;
         for (var text : texts) {
@@ -145,7 +114,6 @@ final class DocumentPainter {
         return baseline;
     }
 
-    /** The lines a paragraph wraps to at the width, a line break in the text starting a new one. */
     List<String> wrap(String text, int width, Font font) {
         var metrics = g.getFontMetrics(font);
         var lines = new ArrayList<String>();
@@ -167,7 +135,6 @@ final class DocumentPainter {
         return lines;
     }
 
-    /** The height of one line of a font, to space what is laid out by hand like the paragraphs. */
     static int lineHeight(Font font) {
         return Math.round(font.getSize2D() * LINE_SPACING);
     }
@@ -180,7 +147,6 @@ final class DocumentPainter {
         return this;
     }
 
-    /** A box, filled and bordered when the colours are given, with rounded corners when {@code radius} is above 0. */
     DocumentPainter box(int x, int y, int width, int height, Color fill, Color border, int radius) {
         if (fill != null) {
             g.setColor(fill);
@@ -195,17 +161,12 @@ final class DocumentPainter {
         return this;
     }
 
-    /** A stroke of highlighter over a run of text. */
     DocumentPainter highlight(int x, int y, int width, int height) {
         g.setColor(HIGHLIGHTER);
         g.fillRoundRect(x, y, width, height, 6, 6);
         return this;
     }
 
-    /**
-     * Handwriting: an italic serif with every letter nudged a little off the line and the whole line tilted, the way
-     * a quick note on a form is written.
-     */
     DocumentPainter handwriting(String text, int x, int y, int size, Color ink) {
         var font = new Font(Font.SERIF, Font.ITALIC, size);
         var metrics = g.getFontMetrics(font);
@@ -222,12 +183,10 @@ final class DocumentPainter {
             cursor += metrics.charWidth(c) * 0.97f;
         }
         g.setTransform(transform);
-        // the line is turned about its start, which is where its run starts too
         record(text, x, y, size, cursor - x, HANDWRITING_TILT_DEGREES);
         return this;
     }
 
-    /** A handwritten cross in a checkbox: two pen strokes. */
     DocumentPainter cross(int x, int y, int size, Color ink) {
         g.setColor(ink);
         g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -238,7 +197,6 @@ final class DocumentPainter {
         return this;
     }
 
-    /** A signature: a scrawl of a few loops, as wide as asked, sitting on the baseline. */
     DocumentPainter signature(int x, int y, int width, Color ink) {
         var path = new Path2D.Double();
         path.moveTo(x, y);
@@ -263,7 +221,6 @@ final class DocumentPainter {
         return this;
     }
 
-    /** An ink stamp: bordered capitals, pressed a little askew. */
     DocumentPainter stamp(String text, int x, int y, Color ink, double angleDegrees) {
         var font = sansBold(34);
         int width = widthOf(text, font) + 44;
@@ -278,38 +235,27 @@ final class DocumentPainter {
         g.drawString(text, x + 22, y + 44);
         g.setStroke(new BasicStroke(1));
         g.setTransform(transform);
-        // the stamp is turned about its middle, so its text starts where the turn takes the start of the line
         var start = turn.transform(new Point2D.Double(x + 22.0, y + 44.0), null);
         record(text, start.getX(), start.getY(), font.getSize2D(), widthOf(text, font), angleDegrees);
         return this;
     }
 
-    /** The page as painted, with the text painted on it. */
     Pdfs.Page page() {
         return new Pdfs.Page(image, List.copyOf(runs));
     }
 
-    /**
-     * The top of the page down to the given height, as a mail client prints an email to a page that ends where the
-     * message does; the text painted below it is left out.
-     */
     Pdfs.Page page(int height) {
         return new Pdfs.Page(
                 image.getSubimage(0, 0, image.getWidth(), Math.min(height, image.getHeight())),
                 runs.stream().filter(run -> run.y() < height).toList());
     }
 
-    /** A run of text where it was painted, turned clockwise by the angle about its start. */
     private void record(String text, double x, double y, double size, double width, double angleDegrees) {
         if (!text.isBlank()) {
             runs.add(new Pdfs.Run(text, x, y, size, width, angleDegrees));
         }
     }
 
-    /**
-     * The page as a scanner sees it: laid a little askew on the off-white platen, with the scanner's shadow along the
-     * left edge. The same size as the page.
-     */
     Pdfs.Page scanned() {
         var scan = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
         var s = scan.createGraphics();
@@ -324,7 +270,6 @@ final class DocumentPainter {
         s.setPaint(new GradientPaint(0, 0, new Color(0, 0, 0, 44), 70, 0, new Color(0, 0, 0, 0)));
         s.fillRect(0, 0, 70, scan.getHeight());
         s.dispose();
-        // the text lies as the page does: each run's start turned with it, and the run turned as much again
         var text = runs.stream()
                 .map(run -> {
                     var start = askew.transform(new Point2D.Double(run.x(), run.y()), null);
@@ -340,10 +285,6 @@ final class DocumentPainter {
         return new Pdfs.Page(scan, text);
     }
 
-    /**
-     * The page as a phone photographs it: on a dark desk, turned a little, under a warm light from the top left,
-     * with its shadow. Wider and taller than the page by the desk around it.
-     */
     BufferedImage photographed() {
         int margin = 70;
         var photo = new BufferedImage(

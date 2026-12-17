@@ -16,10 +16,6 @@ import com.vaadin.demo.nordicsupply.data.ScopeAssignmentRepository;
 import com.vaadin.demo.nordicsupply.data.StaffRepository;
 import com.vaadin.demo.nordicsupply.session.CurrentUser.SignedInUser;
 
-/**
- * A session offers the four demo users from the database, starts as the head-office one, and can switch; its country
- * filter narrows the signed-in user's region to one of its countries, never beyond, and a switch resets it.
- */
 @SpringBootTest
 class CurrentUserTest {
 
@@ -40,7 +36,7 @@ class CurrentUserTest {
     }
 
     @Test
-    void theFourDemoUsersAreOfferedWithTheirRegions() {
+    void listsFourDemoUsersWithRegions() {
         assertThat(session().all())
                 .extracting(SignedInUser::id, SignedInUser::name, SignedInUser::scope)
                 .containsExactly(
@@ -51,14 +47,13 @@ class CurrentUserTest {
     }
 
     @Test
-    void aSessionStartsAsTheHeadOfficeUser() {
+    void startsWithHeadOfficeUser() {
         assertThat(session().get().name()).isEqualTo("Test User");
     }
 
-    /** The head-office user is the one responsible for every country, wherever the ids put them in the list. */
     @Test
     @Transactional
-    void theHeadOfficeUserIsKnownByTheirRegion() {
+    void findsHeadOfficeUserByRegion() {
         jdbc.update("update scope_assignment set role_scope = case user_id when 1 then 'dk_de' else 'all' end"
                 + " where user_id in (1, 10)");
 
@@ -66,7 +61,7 @@ class CurrentUserTest {
     }
 
     @Test
-    void aSessionCanSwitchToAnotherOfferedUser() {
+    void switchesToAnotherDemoUser() {
         var session = session();
         var lars = session.all().get(1);
 
@@ -77,7 +72,7 @@ class CurrentUserTest {
     }
 
     @Test
-    void aSessionCannotSwitchToSomeoneTheDemoDoesNotOffer() {
+    void rejectsUserThatIsNotDemoUser() {
         var session = session();
         var stranger = new SignedInUser(2, "Someone Else", Scopes.ALL);
 
@@ -86,16 +81,15 @@ class CurrentUserTest {
     }
 
     @Test
-    void theFilterStartsAtTheSignedInUsersRegion() {
+    void filterStartsAtRegionOfSelectedUser() {
         var session = session();
 
         assertThat(session.filter()).isEqualTo(Scopes.ALL);
         assertThat(session.filterSignal().peek()).isEqualTo(Scopes.ALL);
     }
 
-    /** The filter is the session's, so every tab, following its signal, shows the same country. */
     @Test
-    void theFilterNarrowsTheRegionToOneOfItsCountriesForEveryTab() {
+    void setFilterUpdatesFilterAndSignal() {
         var session = session();
 
         session.setFilter(Scopes.FI);
@@ -105,7 +99,7 @@ class CurrentUserTest {
     }
 
     @Test
-    void theFilterNeverReachesBeyondTheRegion() {
+    void rejectsFilterOutsideRegion() {
         var session = session();
         session.set(session.all().get(1));
 
@@ -115,7 +109,7 @@ class CurrentUserTest {
     }
 
     @Test
-    void aSwitchOfUserResetsTheFilterToTheirRegion() {
+    void switchingUserResetsFilterToRegion() {
         var session = session();
         session.setFilter(Scopes.FI);
 
@@ -126,9 +120,8 @@ class CurrentUserTest {
         assertThat(session.filter()).isEqualTo(Scopes.ALL);
     }
 
-    /** Without the session scope the bean is one for everyone, and one visitor's switch signs in everyone else. */
     @Test
-    void eachVaadinSessionHasItsOwn() {
+    void beanIsVaadinSessionScoped() {
         assertThat(beans.getBeanDefinition("currentUser").getScope())
                 .isEqualTo(VaadinSessionScope.VAADIN_SESSION_SCOPE_NAME);
     }

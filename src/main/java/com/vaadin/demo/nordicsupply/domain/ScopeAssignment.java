@@ -9,9 +9,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /**
- * Which region an employee is responsible for: one row per employee the demo can sign in as, written by the set-up
- * script and only read by the application. An application with real accounts replaces this table with the roles
- * of the authenticated user.
+ * Assigns a region to a demo user. An application with real accounts would use the roles of the authenticated user
+ * instead of this table.
  */
 @Entity
 @Table(name = "scope_assignment")
@@ -31,7 +30,6 @@ public class ScopeAssignment {
         return userId;
     }
 
-    /** The key of the region, as {@code Scopes} names it. */
     public String getRoleScope() {
         return roleScope;
     }

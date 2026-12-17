@@ -10,10 +10,9 @@ import org.springframework.data.repository.query.Param;
 
 import com.vaadin.demo.nordicsupply.domain.Product;
 
-/** Products: the list view. */
+/** Reads products for the Products list view. */
 public interface ProductRepository extends JpaRepository<Product, Integer> {
 
-    /** Rows of the Products list; the list price is the one of the dataset's day, from the current-price view. */
     record Row(
             String sku,
             String name,
@@ -23,10 +22,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
             BigDecimal listPrice,
             boolean active) {}
 
-    /**
-     * The rows matching a {@link SearchTerms#like} term on SKU, name, supplier or category; every row for
-     * {@code ""}.
-     */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.ProductRepository$Row(
                 p.sku, p.name, k.name, s.name, p.variant, cp.listPrice, p.active)

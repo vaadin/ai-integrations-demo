@@ -20,10 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.vaadin.demo.nordicsupply.domain.ActivityEntry.Decision;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
-/**
- * The log records a turn as it goes out and completes it as it ends, keeps what the model proposed over its answer,
- * records a kept result and a refused prompt as decisions, and forgets a visit's rows when the visit ends.
- */
 @SpringBootTest
 @Transactional
 class ActivityLogTest {
@@ -46,7 +42,7 @@ class ActivityLogTest {
     private final ActivityLog.Author lars = new ActivityLog.Author(UUID.randomUUID(), 8);
 
     @Test
-    void aTurnIsRecordedOnTheDatasetsDayWithTheModelItGoesTo() {
+    void recordsRequestWithDatasetDateAndModelName() {
         log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
 
         assertThat(rows(lars.visit())).singleElement().satisfies(row -> {
@@ -62,7 +58,7 @@ class ActivityLogTest {
     }
 
     @Test
-    void anEndedTurnHasItsAnswerWhyTheModelStoppedAndItsTokens() {
+    void recordsAnswerFinishReasonAndTokenCounts() {
         var turn = log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
 
         log.ended(turn, "A table of open claims.", "STOP", 900, 40);
@@ -78,9 +74,8 @@ class ActivityLogTest {
                 .isEqualTo("STOP");
     }
 
-    /** The controller reports a proposal just after the turn's end; either order leaves the proposal. */
     @Test
-    void whatTheModelProposedTakesThePlaceOfItsAnswer() {
+    void proposalReplacesAnswer() {
         var answeredFirst = log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
         log.ended(answeredFirst, "A table of open claims.", "STOP", 900, 40);
         log.proposed(answeredFirst, "SELECT claim_number FROM claims");
@@ -95,7 +90,7 @@ class ActivityLogTest {
     }
 
     @Test
-    void aKeptResultAndARefusedPromptAreDecisionsWithoutAModel() {
+    void recordsAppliedResultAndRejectedPromptWithoutModel() {
         log.applied(lars, ActivityView.CLAIM_FORM, "Customer: Aalborg Trekking ApS");
         log.refused(
                 lars,
@@ -123,7 +118,7 @@ class ActivityLogTest {
     }
 
     @Test
-    void aVisitThatEndsTakesItsOwnRowsAlong() {
+    void forgetDeletesOnlyRowsOfGivenSession() {
         var someoneElse = new ActivityLog.Author(UUID.randomUUID(), 8);
         log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
         log.asked(someoneElse, ActivityView.DASHBOARD, "Late shipments", "The schema");
@@ -136,9 +131,8 @@ class ActivityLogTest {
                 .containsExactly("Late shipments");
     }
 
-    /** A turn can end after its session has: the answer has no row to go to, and nothing comes back. */
     @Test
-    void aTurnWhoseVisitHasEndedStaysGone() {
+    void ignoresEndOfRequestAfterSessionEnded() {
         var turn = log.asked(lars, ActivityView.DASHBOARD, "Open claims", "The schema");
         log.forget(lars.visit());
 
@@ -148,7 +142,6 @@ class ActivityLogTest {
         assertThat(entries.count()).isZero();
     }
 
-    /** Every row of a visit, as the view reads them. */
     private List<ActivityEntryRepository.Row> rows(UUID visit) {
         return entries.search("", visit, null, PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "occurredAt", "id")))
                 .getContent();

@@ -13,15 +13,17 @@ import com.vaadin.flow.component.ai.orchestrator.ResponseListener;
 import org.springframework.util.unit.DataSize;
 
 /**
- * What a feature puts before its turns in one visit, so that its view need not: each question or message is admitted
- * against the {@link AiBudget}, refused with a sentence for the visitor when it is over a cap or the budget, and the
- * turn is closed when its response comes. A refusal by one of the guard's own caps goes to the {@link UsageLog}, as the
- * budget's refusals and turns do. One guard serves one orchestrator, which runs one turn at a time. Admission happens
- * on the request thread, where the caller can be read; the close comes on the provider's thread.
+ * Connects one {@code AiOrchestrator} to the {@link AiBudget}.
+ * {@link #admit(RequestInterceptor.RequestInterceptEvent)} is the request interceptor, and {@link #closing} wraps the
+ * response listener to close the turn. A view that sends its prompts itself with {@code AiOrchestrator.prompt} calls
+ * {@link #admit(String, List, Runnable, Consumer)} instead of registering the interceptor.
+ * <p>
+ * Both {@code admit} methods and {@link #refusal} must run on the Vaadin request thread, where the client IP address
+ * is available. The orchestrator calls the response listener in a {@code UI.access} task with the session locked.
+ * When the UI is already detached, the orchestrator still calls the listener, but without the session lock.
  */
 public final class TurnGuard {
 
-    /** The guard's own caps, named by their properties under {@code app.ai}. */
     static final String MAX_QUESTION_LENGTH = "max-question-length";
 
     static final String MAX_TEXT_LENGTH = "max-text-length";
@@ -38,7 +40,6 @@ public final class TurnGuard {
     private final String feature;
     private final UUID visit;
 
-    /** The turn under way, until its response closes it; {@code null} between turns. */
     private final AtomicReference<AiBudget.Turn> turn = new AtomicReference<>();
 
     TurnGuard(AiBudget budget, UsageLog usage, String feature, UUID visit) {
@@ -48,17 +49,10 @@ public final class TurnGuard {
         this.visit = visit;
     }
 
-    /** The caps a view applies itself, such as the length its fields take. */
     public AiBudgetProperties limits() {
         return budget.limits();
     }
 
-    /**
-     * The file cap as a visitor reads it, never rounded: in megabytes when it is a whole number of them, otherwise in
-     * kilobytes or bytes.
-     *
-     * @return the cap with its unit, such as "10 MB" or "300 KB"
-     */
     public String fileCap() {
         var bytes = limits().maxFileSize().toBytes();
         if (bytes % MEGABYTE == 0) {
@@ -70,10 +64,6 @@ public final class TurnGuard {
         return bytes + " bytes";
     }
 
-    /**
-     * For {@code AiOrchestrator.Builder.withRequestInterceptor}: a question over the length cap, or one the budget
-     * refuses, is answered by the chat with the reason and never sent; any other is admitted as a turn.
-     */
     public void admit(RequestInterceptor.RequestInterceptEvent event) {
         var request = request(event.getUserMessage(), event.getAttachments());
         var length = event.getUserMessage().length();
@@ -90,14 +80,8 @@ public final class TurnGuard {
     }
 
     /**
-     * Admits a turn the view starts itself, from a message rather than the chat input: admitted, the turn starts;
-     * refused, the view is told why.
-     *
-     * @param prompt what the turn asks the model
-     * @param attachments what goes with the prompt
-     * @param start starts the turn with that prompt and those attachments, whose response the listener from
-     *     {@link #closing} must see
-     * @param refused receives the sentence for the visitor
+     * Runs {@code start} when the budget allows the request. The orchestrator that {@code start} sends the prompt to
+     * must have the listener from {@link #closing}, or the turn stays open until the deadline.
      */
     public void admit(String prompt, List<AiAttachment> attachments, Runnable start, Consumer<String> refused) {
         switch (budget.admit(request(prompt, attachments))) {
@@ -110,11 +94,8 @@ public final class TurnGuard {
     }
 
     /**
-     * For {@code AiOrchestrator.Builder.withResponseListener}: closes the turn first, whatever became of the view, so
-     * that the budget has its slot back, and then passes the event on.
-     *
-     * @param next the view's own listener
-     * @return the listener to register
+     * The returned listener closes the turn before it calls {@code next}, so the budget gets its slots back even when
+     * {@code next} throws.
      */
     public ResponseListener closing(ResponseListener next) {
         return event -> {
@@ -127,13 +108,9 @@ public final class TurnGuard {
     }
 
     /**
-     * Why a message is not read, if so: a file over the file cap, which the browser checks before sending and a
-     * request made outside the browser passes by, or a text over the text cap, pasted or uploaded. Empty for a
-     * message the AI may read; a PDF's pages and the model's own limits bound the rest. A refusal goes to the usage
-     * log, with the message's name and size and no prompt, since none has been made of it.
-     *
-     * @param message the message as it was given
-     * @return the sentence for the visitor, or empty
+     * Rejects a file that is larger than {@code maxFileSize} and a plain text message that is longer than
+     * {@code maxTextLength}. The browser checks the file size too, but a request that does not come from the browser
+     * skips that check.
      */
     public Optional<String> refusal(AiAttachment message) {
         if (message.data().length > limits().maxFileSize().toBytes()) {
@@ -158,7 +135,6 @@ public final class TurnGuard {
         return Optional.of(reason);
     }
 
-    /** A request from the caller of the current request in this guard's visit and feature. */
     private Request request(String prompt, List<AiAttachment> attachments) {
         return new Request(Caller.current(visit), feature, prompt, attachments);
     }

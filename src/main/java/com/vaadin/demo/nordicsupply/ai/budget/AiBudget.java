@@ -21,50 +21,33 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * The budget every turn is admitted against, before anything is sent to the model: what an address may start within
- * a day, how many turns an address and the instance may have under way, and the tokens the instance may use in a
- * day, all from {@link AiBudgetProperties}. A view asks with {@link #admit} and gets a {@link Turn} to close when the
- * turn ends, or a {@link Refusal} with the sentence to show. A turn still open after the deadline in
- * {@link AiBudgetProperties#turnDeadline()}, longer than any turn takes, is let go as one whose end never comes, so
- * that it cannot hold a slot until the next restart: its slots are freed and it is counted for the allowance of a
- * turn without reported tokens. Nothing here can stop its model work, so should its response arrive after all, the
- * tokens it reports take the allowance's place, once. The counts live in memory and start over with the instance;
- * the key's own spending limit is what holds across restarts.
+ * Limits how much the demo spends on the model. The limits are the number of requests per client IP address per day,
+ * the number of concurrent requests per IP address and per application instance, and the number of tokens per
+ * instance per day. All counters are in memory and reset when the application restarts.
  * <p>
- * Every turn and every refusal is one line in the log, with the feature, the visit, and for a turn its outcome, the
- * tokens the model reported and how long it took, for a refusal the cap and the reason: what is needed to see how much
- * the visits use the model, and nothing of what they asked or of the address they asked from. What they asked goes to
- * the {@link UsageLog}, with the same turns and refusals.
+ * The code calls one AI request a "turn". A turn lasts from the user's message to the end of the model's response and
+ * includes the tool calls. Views connect a {@link TurnGuard} from {@link #guard} to their {@code AiOrchestrator}.
  * <p>
- * The whole budget is one lock: admitting and closing a turn touch a few counters and write the turn's or the
- * refusal's lines to both logs, at the pace of people typing questions. A usage log stalled on its disk holds the
- * turns up while it lasts, as it does every page, whose view it records on the request thread.
+ * The budget writes one line to the application log for every turn that ends and for every rejection. The line never
+ * contains the prompt or the IP address.
  */
 @Component
 public class AiBudget {
 
-    /** The outcome of asking for a turn: the turn, or the reason there is none. */
     public sealed interface Admission permits Turn, Refusal {}
 
-    /**
-     * No turn, the cap that refused it, and the sentence that tells the visitor why.
-     *
-     * @param cap the cap, named by its property under {@code app.ai}
-     * @param reason what the visitor is told
-     */
     public record Refusal(String cap, String reason) implements Admission {}
 
     /**
-     * A turn under way: it holds one of its caller's and one of the instance's slots until it is closed, with the
-     * model's token usage when the turn ended with a response, or abandoned when it never started. A turn that ended
-     * without reported tokens, failed after model calls that were paid for or never heard from again, counts for the
-     * allowance in {@link AiBudgetProperties.Instance#tokensPerUnreportedTurn()}. A turn let go at the deadline has
-     * been counted for that allowance already; closed after all, with tokens, those take the allowance's place.
-     * Closing twice does nothing more.
+     * An allowed AI request that is running. Call {@link #close} when the response arrives, or {@link #abandon} when
+     * the request was never sent to the model. Later calls do nothing.
      */
     public final class Turn implements Admission {
 
-        /** Open and holding its slots; let go at the deadline, counted for the allowance; or closed for good. */
+        /**
+         * {@code LET_GO} is a turn that passed the deadline. Its slots are free and
+         * {@code tokensPerUnreportedTurn} tokens are counted for it. The response can still arrive.
+         */
         private enum State {
             OPEN,
             LET_GO,
@@ -82,12 +65,10 @@ public class AiBudget {
             this.address = address;
         }
 
-        /** The turn ended, answered or failed: its slots are freed and its tokens, when the model reported them, counted. */
         public void close(ResponseListener.ResponseEvent event) {
             end(event.getError().isPresent() ? "failed" : "answered", event);
         }
 
-        /** The turn never ran: its slots are freed, and no tokens are counted. */
         public void abandon() {
             end(ABANDONED, null);
         }
@@ -101,7 +82,8 @@ public class AiBudget {
                         count(outcome, ended);
                     }
                     case LET_GO -> {
-                        // the response came after all: the tokens it reports take the allowance's place
+                        // The response arrived after the deadline. If it reports tokens, subtract the estimate that
+                        // letGo() added, because count() adds the reported tokens.
                         state = State.CLOSED;
                         var reported = tokenUsage(ended);
                         if (reported != null && reported.totalTokens() != null) {
@@ -110,13 +92,12 @@ public class AiBudget {
                         count(outcome + " late", ended);
                     }
                     case CLOSED -> {
-                        // closed already; nothing more to count
+                        // Already closed. There is nothing more to count.
                     }
                 }
             }
         }
 
-        /** Let go at the deadline: the slots are freed and the allowance counted, and the response is still awaited. */
         private void letGo() {
             free();
             state = State.LET_GO;
@@ -129,10 +110,6 @@ public class AiBudget {
             instance.inFlight--;
         }
 
-        /**
-         * Counts the turn's tokens for the day, the reported ones or the allowance, and writes the turn's line and its
-         * event in the usage log.
-         */
         private void count(String outcome, ResponseListener.ResponseEvent ended) {
             var now = clock.instant();
             instance.roll(now, zone);
@@ -162,7 +139,7 @@ public class AiBudget {
         }
     }
 
-    /** The counts of one key, an address's or the instance's, rolled over as the day passes. */
+    /** The counters of one IP address key, or of the application instance. */
     private static final class Window {
         private LocalDate day;
         private int inDay;
@@ -199,7 +176,7 @@ public class AiBudget {
 
     private static final String ABANDONED = "abandoned";
 
-    /** The caps the budget refuses a turn by, named by their properties under {@code app.ai}. */
+    // The names of the limits in a Refusal. Each one is the name of a property under app.ai.
     static final String ENABLED = "enabled";
 
     static final String INSTANCE_TOKENS_PER_DAY = "instance.tokens-per-day";
@@ -210,10 +187,9 @@ public class AiBudget {
 
     static final String ADDRESS_CONCURRENT_TURNS = "address.concurrent-turns";
 
-    /** How many addresses the map holds before the ones idle since an earlier day are dropped. */
     static final int PRUNE_AT = 2000;
 
-    /** The counts of a key not seen: nothing; read for the checks, never written to. */
+    /** Empty counters for an IP address key that has no entry. They are only read, never modified. */
     private static final Window NONE = new Window();
 
     private final AiBudgetProperties limits;
@@ -223,10 +199,8 @@ public class AiBudget {
     private final Map<String, Window> addresses = new HashMap<>();
     private final Window instance = new Window();
 
-    /** The turns under way, oldest first. */
     private final Set<Turn> running = new LinkedHashSet<>();
 
-    /** The minute of the last pruning. */
     private long lastPruned = Long.MIN_VALUE;
 
     @Autowired
@@ -234,7 +208,6 @@ public class AiBudget {
         this(limits, usage, Clock.systemDefaultZone());
     }
 
-    /** A budget on the given clock, whose zone decides when the day turns. */
     AiBudget(AiBudgetProperties limits, UsageLog usage, Clock clock) {
         this.limits = limits;
         this.usage = usage;
@@ -242,30 +215,14 @@ public class AiBudget {
         this.zone = clock.getZone();
     }
 
-    /** The limits this budget applies, for the caps a view checks itself, such as the length of a question. */
     public AiBudgetProperties limits() {
         return limits;
     }
 
-    /**
-     * The guard a feature puts before its turns in one visit: it admits each against this budget and closes it when
-     * it ends.
-     *
-     * @param feature the feature, as the logs name it
-     * @param visit the visit whose turns it guards
-     * @return a guard for one orchestrator
-     */
     public TurnGuard guard(String feature, UUID visit) {
         return new TurnGuard(this, usage, feature, visit);
     }
 
-    /**
-     * Asks for a turn for the request. Admitted, the turn counts at once and has to be closed when it ends; refused,
-     * nothing is counted and the refusal says why.
-     *
-     * @param request who asks, as read on the request thread, from which feature and what
-     * @return the turn, or the refusal
-     */
     public synchronized Admission admit(Request request) {
         var now = clock.instant();
         var today = LocalDate.ofInstant(now, zone);
@@ -279,7 +236,8 @@ public class AiBudget {
         }
         prune(now, today);
         var key = request.caller().addressKey();
-        // looked up, not created: a refused request leaves no entry behind
+        // Only look up the entry here. A rejected request must not create an entry, or rejected requests could fill the
+        // map.
         var address = rolled(addresses.get(key), now);
         if (address.inDay >= limits.address().turnsPerDay()) {
             return refused(
@@ -299,7 +257,10 @@ public class AiBudget {
         return turn;
     }
 
-    /** Lets go of the turns open since before the deadline: the oldest come first, so the walk stops early. */
+    /**
+     * {@code running} is ordered by start time, so the loop stops at the first turn that is still within the
+     * deadline.
+     */
     private void letGoOfStaleTurns(Instant now) {
         var stale = new ArrayList<Turn>();
         for (var turn : running) {
@@ -322,10 +283,6 @@ public class AiBudget {
         return refusal;
     }
 
-    /**
-     * Why the AI answers nobody right now, if so: it is switched off, or the instance has used its day's budget.
-     * For a notice on the page; every turn is refused with the same sentence.
-     */
     public synchronized Optional<String> paused() {
         return Optional.ofNullable(pausedFor(clock.instant())).map(Refusal::reason);
     }
@@ -341,14 +298,12 @@ public class AiBudget {
         return null;
     }
 
-    /** The tokens a response reports, or {@code null} for a turn without one or a response without them. */
     private static ResponseMetadata.TokenUsage tokenUsage(ResponseListener.ResponseEvent ended) {
         return ended == null
                 ? null
                 : ended.getMetadata().map(ResponseMetadata::tokenUsage).orElse(null);
     }
 
-    /** The key's counts as of now, for the checks; {@link #NONE} for a key not seen, which is never written to. */
     private Window rolled(Window window, Instant now) {
         if (window == null) {
             return NONE;
@@ -357,7 +312,6 @@ public class AiBudget {
         return window;
     }
 
-    /** The address's counts with the turn that starts now, created for an address not seen before. */
     private Window started(String address, Instant now) {
         var window = addresses.computeIfAbsent(address, k -> new Window());
         window.roll(now, zone);
@@ -365,10 +319,6 @@ public class AiBudget {
         return window;
     }
 
-    /**
-     * Drops the addresses idle since an earlier day, once there are many and at most once a minute: an address is
-     * created only for an admitted turn, so a day adds at most one per turn, and the walk is paid for rarely.
-     */
     private void prune(Instant now, LocalDate today) {
         var minute = now.getEpochSecond() / 60;
         if (minute == lastPruned || addresses.size() <= PRUNE_AT) {
@@ -378,7 +328,6 @@ public class AiBudget {
         addresses.values().removeIf(window -> window.idleSince(today));
     }
 
-    /** How many addresses the budget keeps counts for, for the tests. */
     synchronized int tracked() {
         return addresses.size();
     }

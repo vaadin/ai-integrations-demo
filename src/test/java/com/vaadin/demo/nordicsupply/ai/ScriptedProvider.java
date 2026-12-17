@@ -14,14 +14,11 @@ import reactor.core.publisher.Flux;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A model for the UI tests: it calls the tools it is given, in order, as a model would during a turn, answers every
- * prompt with the same reply, a text or a flux the test drives, and keeps the requests it was sent. A tool is one of
- * a controller's, or a {@code @Tool} method of an object given to {@link #withTools}, as a chat client's tools are,
- * called through Spring AI's own callback for it.
+ * An {@link LlmProvider} that replaces the model in the UI tests. For every request, it calls the given tools in order
+ * and then returns the same reply.
  */
 public class ScriptedProvider implements LlmProvider {
 
-    /** A tool the model calls, and its arguments as JSON. */
     public record ToolCall(String name, String arguments) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -36,7 +33,6 @@ public class ScriptedProvider implements LlmProvider {
         this(Flux.just(reply), calls);
     }
 
-    /** A model whose reply the test drives: a flux that answers, waits or fails as the test says. */
     public ScriptedProvider(Flux<String> reply, ToolCall... calls) {
         this.reply = reply;
         this.calls = List.of(calls);
@@ -56,11 +52,6 @@ public class ScriptedProvider implements LlmProvider {
         return reply;
     }
 
-    /**
-     * Gives the model the {@code @Tool} methods of the given objects, as a chat client's default tools are given.
-     *
-     * @return this model
-     */
     public ScriptedProvider withTools(Object... toolObjects) {
         tools = MethodToolCallbackProvider.builder()
                 .toolObjects(toolObjects)
@@ -81,12 +72,10 @@ public class ScriptedProvider implements LlmProvider {
         this.history = List.copyOf(history);
     }
 
-    /** The chat an orchestrator restored into the model's memory; empty when none was. */
     public List<ChatMessage> history() {
         return history;
     }
 
-    /** The requests the orchestrator sent, oldest first. */
     public List<LlmRequest> requests() {
         return requests;
     }

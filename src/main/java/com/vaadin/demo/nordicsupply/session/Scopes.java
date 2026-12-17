@@ -4,11 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/**
- * The regions a demo user can be responsible for: every country, the head office's, or one of three pairs; and the
- * six countries alone, which the Dashboard country filter narrows a region to. They are fixed in code and named by key
- * in the database; nothing a user types ever becomes one.
- */
+/** The fixed list of scopes. The database refers to a scope by its key. User input is never turned into a scope. */
 public final class Scopes {
 
     public static final Scope ALL = Scope.of("all", "Head office", "FI", "EE", "SE", "NO", "DK", "DE");
@@ -29,25 +25,18 @@ public final class Scopes {
 
     private Scopes() {}
 
-    /** The four regions, the head office first. */
     public static List<Scope> roleScopes() {
         return ROLE_SCOPES;
     }
 
-    /** The region a key names, or empty when the key is not one of the four. */
     public static Optional<Scope> roleScope(String key) {
         return ROLE_SCOPES.stream().filter(scope -> scope.key().equals(key)).findFirst();
     }
 
-    /** Every scope the database has a schema and an account for: the four regions, then the six countries. */
     public static List<Scope> all() {
         return Stream.concat(ROLE_SCOPES.stream(), COUNTRY_SCOPES.stream()).toList();
     }
 
-    /**
-     * What the country filter offers a region: the region itself, then each of its countries alone, in the head
-     * office's order. Nothing in it is wider than the region.
-     */
     public static List<Scope> filtersWithin(Scope region) {
         var countries =
                 COUNTRY_SCOPES.stream().filter(country -> region.countries().containsAll(country.countries()));

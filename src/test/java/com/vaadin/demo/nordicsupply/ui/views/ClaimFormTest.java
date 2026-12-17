@@ -34,11 +34,6 @@ import com.vaadin.demo.nordicsupply.domain.Priority;
 import com.vaadin.demo.nordicsupply.domain.RequestedResolution;
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
-/**
- * The form offers each choice what the one before it leads to, and waits with a choice until there is something to
- * choose from; Create waits for a customer and what the claim is about, for valid values and for the AI to finish,
- * and a created claim empties the form.
- */
 class ClaimFormTest {
 
     private static final CustomerRepository.Option AALBORG = new CustomerRepository.Option(
@@ -73,7 +68,7 @@ class ClaimFormTest {
             LocalDateTime.of(2026, 9, 3, 11, 5),
             0);
 
-    /** Held here, since the current UI is kept only weakly and a garbage collection would clear it mid-test. */
+    /** The field keeps a strong reference to the UI, because {@code UI.setCurrent} holds it only weakly. */
     private final UI ui = TestUi.withSession();
 
     private ShipmentRepository shipments;
@@ -92,7 +87,7 @@ class ClaimFormTest {
 
     @BeforeEach
     @SuppressWarnings("unchecked")
-    void aFormForTheRegionOfAalborg() {
+    void createForm() {
         ui.setLocale(DisplayLocale.LOCALE);
         UI.setCurrent(ui);
         var contacts = mock(CustomerContactRepository.class);
@@ -122,19 +117,19 @@ class ClaimFormTest {
     }
 
     @AfterEach
-    void noUi() {
+    void clearCurrentUi() {
         UI.setCurrent(null);
     }
 
     @Test
-    void theContactAndTheOrderWaitForTheCustomer() {
+    void disablesDependentFieldsWithoutCustomer() {
         assertThat(reportedBy.isEnabled()).isFalse();
         assertThat(order.isEnabled()).isFalse();
         assertThat(shipment.isEnabled()).isFalse();
     }
 
     @Test
-    void theContactsAndOrdersToChooseFromAreTheCustomers() {
+    void offersContactsAndOrdersOfSelectedCustomer() {
         customer.setValue(AALBORG);
 
         assertThat(reportedBy.isEnabled()).isTrue();
@@ -145,7 +140,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void anOrderThatCameInOneShipmentChoosesIt() {
+    void selectsOnlyShipmentOfOrder() {
         customer.setValue(AALBORG);
         order.setValue(ORDER);
 
@@ -155,7 +150,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void anOrderThatCameInSeveralShipmentsLeavesTheChoiceOpen() {
+    void leavesShipmentEmptyForOrderWithSeveralShipments() {
         when(shipments.optionsOf(ORDER.id())).thenReturn(List.of(SHIPMENT, LATER_SHIPMENT));
         customer.setValue(AALBORG);
         order.setValue(ORDER);
@@ -165,7 +160,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void anotherCustomerEmptiesTheContactTheOrderAndTheShipment() {
+    void clearsDependentFieldsWhenCustomerChanges() {
         customer.setValue(AALBORG);
         reportedBy.setValue(NIELS);
         order.setValue(ORDER);
@@ -180,7 +175,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void createWaitsForACustomerAndWhatTheClaimIsAbout() {
+    void enablesCreateWithCustomerAndClaimType() {
         assertThat(create.isEnabled()).isFalse();
 
         description.setValue("Two cartons missing.");
@@ -193,7 +188,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void createWaitsForAValidAmount() {
+    void disablesCreateForNegativeAmount() {
         customer.setValue(AALBORG);
         claimType.setValue(ClaimType.MISSING_ITEMS);
 
@@ -202,9 +197,9 @@ class ClaimFormTest {
         assertThat(create.isEnabled()).isFalse();
     }
 
-    /** A claim is made on the dataset's day, the demo's today, so the customer cannot need it sooner. */
+    /** The earliest allowed date is the demo's fixed current date, 2026-09-07. See {@code DemoClock}. */
     @Test
-    void createWaitsForANeededByDateFromTheDatasetsDayOn() {
+    void rejectsNeededByDateBeforeDemoDate() {
         customer.setValue(AALBORG);
         claimType.setValue(ClaimType.MISSING_ITEMS);
 
@@ -217,7 +212,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void createWaitsForTheAiToFinish() {
+    void disablesCreateWhileAiFillsForm() {
         customer.setValue(AALBORG);
         claimType.setValue(ClaimType.MISSING_ITEMS);
 
@@ -229,7 +224,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void anEmptiedFormWaitsAgain() {
+    void disablesCreateAfterClear() {
         customer.setValue(AALBORG);
         claimType.setValue(ClaimType.MISSING_ITEMS);
 
@@ -240,7 +235,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void aCreatedClaimEmptiesTheForm() {
+    void clearsFormAfterCreate() {
         customer.setValue(AALBORG);
         claimType.setValue(ClaimType.MISSING_ITEMS);
         priority.setValue(Priority.HIGH);
@@ -254,9 +249,8 @@ class ClaimFormTest {
         assertThat(description.getValue()).isEmpty();
     }
 
-    /** What the activity log records of a claim: each value by its field's label, as the field shows it. */
     @Test
-    void theSummaryHasEachValueByItsLabelAndLeavesOutAnEmptyField() {
+    void summaryListsNonEmptyFieldsByLabel() {
         customer.setValue(AALBORG);
         reportedBy.setValue(NIELS);
         order.setValue(ORDER);
@@ -279,7 +273,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void aCreatedClaimIsToldAsItWasBeforeTheFormEmpties() {
+    void createdEventHasSummaryFromBeforeClear() {
         var created = new ArrayList<String>();
         form.addCreatedListener(e -> created.add(e.getClaim()));
         customer.setValue(AALBORG);
@@ -293,7 +287,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void theConfirmationSaysWhoseClaimItIsWhatAboutHowUrgentAndForHowMuch() {
+    void confirmationNamesCustomerTypePriorityAndAmount() {
         var draft = new ClaimForm.Draft();
         draft.setCustomer(AALBORG);
         draft.setClaimType(ClaimType.MISSING_ITEMS);
@@ -306,7 +300,7 @@ class ClaimFormTest {
     }
 
     @Test
-    void anEnumIsWrittenAsWords() {
+    void formatsEnumConstantAsLabel() {
         assertThat(ClaimForm.label(RequestedResolution.RETURN_AUTHORISATION)).isEqualTo("Return authorisation");
         assertThat(ClaimForm.label(Priority.LOW)).isEqualTo("Low");
         assertThat(ClaimForm.label(null)).isEmpty();

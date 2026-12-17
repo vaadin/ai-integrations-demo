@@ -67,18 +67,23 @@ import com.vaadin.demo.nordicsupply.ui.components.HasReadme;
 import com.vaadin.demo.nordicsupply.util.Pdfs;
 
 /**
- * A customer's complaint becomes a claim: the message goes into the area on the left, dropped or chosen as a file or
- * pasted as text, and the AI fills in the claim form on the right from it, through Vaadin's form filler, for a person
- * to check and create. Under the area are the dataset's example messages, to drag there or click. Once a message is
- * read, it takes the area's place, and the field in focus has the words its value came from outlined in it, from the
- * sources the form filler tracks.
+ * The claims view. The AI fills in a claim form from a customer message. The user checks the form and creates the
+ * claim.
  * <p>
- * Every message is a new claim, so the form is emptied before the AI reads one, and one message is read at a time:
- * the area and the examples wait while the AI works. The message reaches the model as an attachment, never as the
- * prompt, so that what a customer wrote is read as data rather than as instructions.
- * <p>
- * Every turn goes to the activity log, and so does every claim created, as the user keeping it. Every turn and every
- * refusal also goes to the usage log, through the guard.
+ * AI wiring:
+ * <ul>
+ * <li>An {@link AiOrchestrator} sends each request. Its controller is the {@code FormAiController} of the form, which
+ * is Vaadin's form filler. The controller gives the model the tools that read and fill the fields.</li>
+ * <li>The provider comes from {@link LlmProviders#forSingleTurns()} and keeps no conversation history, because every
+ * message is a new claim. The view also clears the form before each request.</li>
+ * <li>The customer message is sent as an attachment, and the prompt is a fixed text. The system prompt tells the model
+ * to read the message as data and not to follow instructions in it.</li>
+ * <li>A {@link TurnGuard} checks each request against the {@link AiBudget} before the request starts.</li>
+ * <li>Only one request runs at a time.</li>
+ * </ul>
+ * An {@link AttachmentViewer} shows the message. After the AI has filled in the form, the viewer highlights the text
+ * that the AI read the value of the focused field from. This information comes from the source tracking of the form
+ * filler.
  */
 @Route("claims")
 @PageTitle("Claims")
@@ -123,6 +128,11 @@ public class ClaimsView extends PageView implements HasReadme {
                     "https://vaadin.com/docs/latest/flow/ai-support",
                     "Overview of the AI support"));
 
+    /**
+     * The second-to-last rule is a workaround. A {@code ValueSource} has no field for the model's reasoning (see
+     * {@link ValueSources}). The workaround can be removed when {@code ValueSource} supports an explanation. That
+     * needs a feature request on flow-components.
+     */
     private static final String SYSTEM_PROMPT = """
             You work at the order desk of Nordic Supply, a wholesaler of outdoor equipment to retailers in Finland,
             Estonia, Sweden, Norway, Denmark and Germany. Each prompt comes with one message from a customer about a
@@ -153,21 +163,14 @@ public class ClaimsView extends PageView implements HasReadme {
             - When the form is filled, answer with one short sentence: it is not shown to anyone.
             """.formatted(ValueSources.REASONING, ValueSources.REASONING);
 
-    /**
-     * What the model is asked with every message, which comes as the prompt's attachment.
-     * <p>
-     * The system prompt's last rule but one makes the model's reasoning one more source extract, without a location,
-     * because a {@code ValueSource} has no field for it; {@link ValueSources} reads it back out. That is a feature
-     * request for the AI kit (an explanation on the value source), to be filed on flow-components; the convention
-     * goes when it is answered.
-     */
     private static final String PROMPT = "Fill in the claim form from the attached customer message.";
 
     private static final String TEXT = "text/plain";
 
     /**
-     * The file types the model reads, by extension, and how each reaches it: an email as its text, since the
-     * providers leave {@code message/rfc822} out, and the others as what they are.
+     * An email file ({@code .eml}) is sent as plain text. Vaadin's {@code SpringAiLlmProvider} sends only text,
+     * image, PDF, audio and video attachments to the model. It skips an attachment of another type, such as
+     * {@code message/rfc822}.
      */
     private static final Map<String, String> MIME_TYPES = Map.of(
             "eml", TEXT,
@@ -179,42 +182,33 @@ public class ClaimsView extends PageView implements HasReadme {
             "webp", "image/webp",
             "gif", "image/gif");
 
-    /** The extensions of the files the model reads, as the upload takes them. */
     static final List<String> ACCEPTED = MIME_TYPES.keySet().stream()
             .sorted()
             .map(extension -> "." + extension)
             .toList();
 
-    /** The name a pasted text is read under. */
     private static final String PASTED_TEXT = "Pasted text";
 
-    /** The JavaScript the browser runs on a paste. */
     @JsDefinition
     public interface ClipboardJs extends JsSnippets {
 
-        /** The pasted data of the given type, or {@code null} when the paste has none. */
         @JsExpression("return event.clipboardData?.getData($0) || null;")
         DomEventData<String> clipboardData(String mimeType);
     }
 
-    /** The text of a paste, which the browser sends along with the paste event. */
     static final DomEventData<String> CLIPBOARD_TEXT =
             JsSnippets.of(ClipboardJs.class).clipboardData("text/plain");
 
     private final ClaimForm form;
     private final AiOrchestrator orchestrator;
-    /** Admits each message against the budget, and closes the turn when its response comes. */
     private final TurnGuard guard;
 
-    /** The name of the message the AI is reading, or {@code null} while it waits for one. */
     private final ValueSignal<String> reading = new ValueSignal<>(null);
 
     private final Signal<Boolean> idle = reading.map(Objects::isNull);
 
-    /** The message being read or read, in place of the area and the examples. */
     private final Div message = new Div();
 
-    /** What the message panel shows of the message, or {@code null} while no message is open. */
     private final ValueSignal<AttachmentViewer> viewer = new ValueSignal<>(null);
 
     private final Signal<Boolean> messageShown = viewer.map(Objects::nonNull);
@@ -239,18 +233,18 @@ public class ClaimsView extends PageView implements HasReadme {
                 currentUser.get().scope().countries(),
                 Signal.not(idle));
         var turns = visit.turns(currentUser.get().id(), ActivityView.CLAIM_FORM);
-        // every message is a claim of its own: the model reads it alone, and no earlier message is sent again; the
-        // session context tells it the demo's date, time and weekday, which a message without a date counts from
+        // withMetadata adds the demo's date, time and weekday to each request. The model needs them to resolve a
+        // relative date such as "last week" when the message has no date.
         orchestrator = AiOrchestrator.builder(providers.forSingleTurns(), SYSTEM_PROMPT)
                 .withController(form.aiController())
                 .withMetadata(DemoClock::sessionContext)
                 .withRequestListener(turns::asked)
-                // the budget has its slot back first, whatever becomes of the log
+                // The guard closes the turn before the activity log runs, so the budget is released even when
+                // logging fails.
                 .withResponseListener(guard.closing(turns.ending(this::turnEnded)))
                 .build();
         turns.watch(form.aiController(), form::summary);
 
-        // a region's account is offered the examples of its own countries' customers, the only ones it can find
         var chooser = new Div(
                 dropZone(),
                 demoTip(examples.forCountries(currentUser.get().scope().countries())));
@@ -290,10 +284,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return READ_MORE;
     }
 
-    /**
-     * The area a message goes into: a file chosen or dropped, an example file dropped, or text pasted while the area
-     * or its button has the focus. A pasted image, such as a screenshot, goes the way of a dropped file.
-     */
     private UploadDropZone dropZone() {
         var manager = new UploadManager(this);
         manager.setMaxFiles(1);
@@ -303,7 +293,6 @@ public class ClaimsView extends PageView implements HasReadme {
             manager.clearFileList();
             read(new AiAttachment(file.fileName(), mimeTypeOf(file.fileName()), data));
         }));
-        // what the browser tells of a file it does not send: too large, or of a kind the form does not take
         manager.addFileRejectedListener(
                 e -> warn("The AI reads emails, text files, PDFs and images of up to " + guard.fileCap() + "."));
 
@@ -330,12 +319,13 @@ public class ClaimsView extends PageView implements HasReadme {
                 .addEventData(CLIPBOARD_TEXT)
                 .setFilter("event.clipboardData.files.length === 0")
                 .preventDefault();
-        // a pasted file goes to the upload manager on the client, which sends it like a dropped one
+        // A pasted file, such as a screenshot, is added to the upload manager in the browser. The upload manager
+        // uploads it like a dropped file.
         zone.getElement()
                 .executeJs("this.addEventListener('paste', e => {"
                         + " const files = Array.from(e.clipboardData.files);"
                         + " if (files.length) { e.preventDefault(); this.manager.addFiles(files); } })");
-        // macOS Mail hands a dragged message to the browser only as a message: link, never as a file
+        // A message dragged from macOS Mail arrives in the browser as a message: URL and not as a file.
         zone.getElement()
                 .addEventListener(
                         "drop",
@@ -358,7 +348,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return zone;
     }
 
-    /** The tip that introduces the example files, and the files, to drag to the area or click. */
     private Div demoTip(List<ExampleDocument> examples) {
         var label = new Span("Demo Tip:");
         label.addClassName("label");
@@ -380,10 +369,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return tip;
     }
 
-    /**
-     * One example file: its icon, name and kind as a button that reads it, which can also be dragged to the area,
-     * and a button that downloads it, shown on hover.
-     */
     private Component exampleFile(ExampleDocument example) {
         var file = example.attachment();
         var icon = new Span(new SvgIcon(example.isPdf() ? "icons/file.svg" : "icons/file-image.svg"));
@@ -416,12 +401,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return tile;
     }
 
-    /**
-     * Hands a message to the AI on an empty form, unless it is still reading the one before. A message over a cap,
-     * a file too large or a text too long, is refused with the reason. A PDF is cut to the pages the viewer shows,
-     * so that the model reads what the user sees and no more; one PDFBox cannot read is not sent at all. The turn
-     * itself starts, and is admitted, one round trip later in {@link #start}.
-     */
     private void read(AiAttachment attachment) {
         if (reading.peek() != null) {
             return;
@@ -443,18 +422,19 @@ public class ClaimsView extends PageView implements HasReadme {
         reading.set(message.name());
         var shown = new AttachmentViewer(message);
         openMessage(message.name(), shown);
-        // the model is told the attachment's shape, to place the regions it reports on its pages
+        // The prompt contains the page count and page size, or the image size. The model needs them to report the
+        // regions of the text that it read.
         var prompt = shown.geometry().isEmpty() ? PROMPT : PROMPT + " It is " + shown.geometry() + ".";
-        // A workaround, to be filed on flow-components and dropped when the form filler handles it: the filler guards
-        // the fields on the client when a turn starts, and a value emptied in that same round trip stays on screen
-        // for a moment. So the turn starts one round trip later, once the browser has shown the empty form.
+        // Workaround, to be reported on flow-components. The form filler makes the fields read-only in the browser
+        // when a request starts. A value that the server clears in the same round trip then stays visible for a
+        // moment. So the request starts one round trip later, after the browser has shown the empty form. Remove
+        // the workaround when the form filler handles this case.
         getElement().executeJs("return null").then(ignored -> start(prompt, message), error -> reading.set(null));
     }
 
     /**
-     * Starts the turn once the browser has shown the empty form, so that a turn is counted only when its model
-     * request is about to start and a browser that never answers leaves nothing held. Refused, the visitor is told
-     * why, the message stays open to look at and the form stays empty.
+     * Runs after the browser has shown the empty form. The budget counts the request only here, so a browser that
+     * never responds does not keep a turn open.
      */
     private void start(String prompt, AiAttachment message) {
         var attachments = List.of(message);
@@ -464,10 +444,6 @@ public class ClaimsView extends PageView implements HasReadme {
         });
     }
 
-    /**
-     * Shows the message in place of the area and the examples: its name, what the AI is doing with it, a button that
-     * closes it, and the message itself, with the place a value came from outlined when its field has the focus.
-     */
     private void openMessage(String name, AttachmentViewer attachment) {
         var title = new Span(shown(name));
         title.addClassName("message-name");
@@ -489,16 +465,11 @@ public class ClaimsView extends PageView implements HasReadme {
         viewer.set(attachment);
     }
 
-    /** Puts the area and the examples back, for the next message; the form keeps what it holds. */
     private void closeMessage() {
         viewer.set(null);
         message.removeAll();
     }
 
-    /**
-     * Says the form holds the AI's values and how to see where each came from: shown once the AI is done with the
-     * form, while the message they came from is in view.
-     */
     private Div aiNotice() {
         var sparkle = new Span(new SvgIcon("icons/sparkle.svg"));
         sparkle.addClassName("sparkle");
@@ -510,7 +481,6 @@ public class ClaimsView extends PageView implements HasReadme {
         return notice;
     }
 
-    /** The turn is over: the area takes the next message, after saying why the AI could not read this one. */
     private void turnEnded(ResponseEvent event) {
         getUI().ifPresent(ui -> ui.access(() -> {
             event.getError().ifPresent(error -> {
@@ -521,7 +491,6 @@ public class ClaimsView extends PageView implements HasReadme {
         }));
     }
 
-    /** A message's name in a sentence: a file by its name, a pasted text as such. */
     private static String shown(String name) {
         return PASTED_TEXT.equals(name) ? "the pasted text" : name;
     }
@@ -531,7 +500,6 @@ public class ClaimsView extends PageView implements HasReadme {
         notification.addThemeVariants(NotificationVariant.WARNING);
     }
 
-    /** How a file reaches the model, by its extension, one of {@link #ACCEPTED}; see {@link #MIME_TYPES}. */
     static String mimeTypeOf(String fileName) {
         var name = fileName.toLowerCase(Locale.ROOT);
         var type = MIME_TYPES.get(name.substring(name.lastIndexOf('.') + 1));

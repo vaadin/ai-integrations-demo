@@ -15,11 +15,10 @@ import org.junit.jupiter.api.Test;
 
 import com.vaadin.demo.nordicsupply.ui.TestUi;
 
-/** The demo's calendar stands still on the dataset's day while its clock keeps time. */
 class DemoClockTest {
 
     @Test
-    void theDateStandsStillAndTheTimeOfDayIsTheRealOne() {
+    void returnsDatasetDateWithRealTimeOfDay() {
         var realTime = LocalTime.now(DemoClock.CLOCK.getZone());
 
         var now = LocalDateTime.now(DemoClock.CLOCK);
@@ -29,7 +28,7 @@ class DemoClockTest {
     }
 
     @Test
-    void inAnotherZoneTheDateStaysAndTheTimeFollowsThatZone() {
+    void withZoneKeepsDateAndUsesTimeOfThatZone() {
         var utc = DemoClock.CLOCK.withZone(ZoneOffset.UTC);
         var realUtcTime = LocalTime.now(ZoneOffset.UTC);
 
@@ -40,9 +39,8 @@ class DemoClockTest {
         assertThat(utc).isEqualTo(DemoClock.CLOCK.withZone(ZoneOffset.UTC)).isNotEqualTo(DemoClock.CLOCK);
     }
 
-    /** A chat message stamped by the system clock is dated on the dataset's day, at the time it was written. */
     @Test
-    void anInstantKeepsItsTimeOfDayAndTakesTheDatasetsDay() {
+    void movesInstantToDatasetDateAndKeepsTimeOfDay() {
         var zone = DemoClock.CLOCK.getZone();
         var written = LocalDateTime.of(2026, 9, 30, 14, 3, 25).atZone(zone).toInstant();
 
@@ -52,13 +50,8 @@ class DemoClockTest {
         assertThat(DemoClock.CLOCK.onTheDatasetsDay(dated)).isEqualTo(dated);
     }
 
-    /**
-     * A visitor's clock is in the time zone their browser named when the UI was created, so that a message written at
-     * 19:00 in Los Angeles is dated 19:00 on the dataset's day there; without a zone, or with one Java does not know,
-     * it is the demo's own clock.
-     */
     @Test
-    void aVisitorsClockIsInTheZoneTheirBrowserNamed() {
+    void usesBrowserTimeZoneForUserClock() {
         var ui = new UI();
         var losAngeles = ZoneId.of("America/Los_Angeles");
         var written = Instant.parse("2026-09-30T02:00:00Z");

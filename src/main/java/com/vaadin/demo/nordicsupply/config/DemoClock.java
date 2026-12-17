@@ -15,22 +15,16 @@ import java.util.Objects;
 import com.vaadin.flow.component.UI;
 
 /**
- * The demo's clock. The dataset was generated as of 7 September 2026 and ends there, so anything counted from the
- * real calendar would decay: "this month" would read zero from October, "last month" would find no rows. This clock
- * keeps the date at the dataset's day and lets the time of day run, so that counts stay the same whenever the demo
- * runs and timestamps written in one sitting order, unless the sitting crosses midnight in the clock's zone, when the
- * time of day starts over. Everything that needs today's date or the current time reads it here, never from the system
- * clock. Not serializable, which only matters to session replication: a widget holds its visitor's clock.
+ * The clock of the demo. It always returns the date 7 September 2026 with the real time of day. The bundled dataset was
+ * generated for that date and has no later rows. All code that needs today's date or the current time must use this
+ * clock and not the system clock.
  */
 public final class DemoClock extends Clock {
 
-    /** The dataset's day. */
     private static final LocalDate TODAY = LocalDate.of(2026, 9, 7);
 
-    /** The demo's clock in Helsinki, where Nordic Supply keeps its books. */
     public static final DemoClock CLOCK = new DemoClock(ZoneId.of("Europe/Helsinki"));
 
-    /** The session context's form of a date and time, the orchestrator's own. */
     private static final DateTimeFormatter CONTEXT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mmXXX");
 
     private final ZoneId zone;
@@ -49,11 +43,6 @@ public final class DemoClock extends Clock {
         return zone.equals(this.zone) ? this : new DemoClock(zone);
     }
 
-    /**
-     * The demo's clock in the time zone of the visitor's browser, which Flow receives when the UI is created, so that a
-     * chat dated on the dataset's day reads that day wherever the visitor is. The demo's own clock when there is no UI,
-     * or the browser named no zone, or one that Java does not know.
-     */
     public static DemoClock forVisitor(UI ui) {
         var zoneId = ui == null ? null : ui.getPage().getExtendedClientDetails().getTimeZoneId();
         if (zoneId == null) {
@@ -67,11 +56,9 @@ public final class DemoClock extends Clock {
     }
 
     /**
-     * What an orchestrator tells the model about "now" on every turn, given to it with {@code withMetadata}: the
-     * demo's date and time, in the words and the form of the orchestrator's own default, which would give the server's
-     * clock and so a date after the dataset ends.
-     *
-     * @return the session context of a turn
+     * Returns the text that tells the model the current date and time of the demo. Pass this method to {@code
+     * AiOrchestrator.Builder.withMetadata}. Without it, the orchestrator sends the server's date and time, which is
+     * after the end of the dataset.
      */
     public static String sessionContext() {
         var now = ZonedDateTime.now(CLOCK);
@@ -79,16 +66,15 @@ public final class DemoClock extends Clock {
                 + now.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + now.getZone() + ")";
     }
 
-    /** The dataset's day at the real time of day in this clock's zone. */
     @Override
     public Instant instant() {
         return TODAY.atTime(LocalTime.now(zone)).atZone(zone).toInstant();
     }
 
     /**
-     * The given instant's time of day on the dataset's day, in this clock's zone: how a time stamped from the system
-     * clock, as the Vaadin components stamp a chat message, reads in the demo. An instant on the dataset's day stays
-     * as it is.
+     * Moves an instant to the dataset's date and keeps its time of day in this clock's time zone. Vaadin's AI
+     * components set the time of a chat message from the system clock, and the demo converts that time with this
+     * method.
      */
     public Instant onTheDatasetsDay(Instant instant) {
         return TODAY.atTime(LocalTime.ofInstant(instant, zone)).atZone(zone).toInstant();

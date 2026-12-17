@@ -17,8 +17,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /**
- * One turn of a seeded widget's chat: who said it, what, and when, in the orchestrator's own terms. Read only, like
- * its widget.
+ * One message in the chat of a seeded widget. {@code SavedDashboards} converts the rows to {@code ChatMessage} objects,
+ * and the Dashboard view passes them to the orchestrator of the widget as conversation history.
  */
 @Entity
 @Table(name = "saved_widget_messages")
@@ -64,12 +64,14 @@ public class SavedWidgetMessage {
         return role;
     }
 
-    /** The text as it was said. */
     public String getContent() {
         return content;
     }
 
-    /** When the turn was said, as a wall-clock time on the dataset's day, which reads the same in every time zone. */
+    /**
+     * Returns the time when the message was sent. It is a local time on the dataset's date, without a time zone.
+     * {@code SavedDashboards} reads it in the user's time zone, so every user sees the same time of day.
+     */
     public LocalDateTime getSentAt() {
         return sentAt;
     }

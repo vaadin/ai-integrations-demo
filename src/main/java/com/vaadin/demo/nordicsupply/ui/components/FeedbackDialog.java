@@ -30,7 +30,7 @@ import com.vaadin.demo.nordicsupply.session.Visit;
 public class FeedbackDialog extends Dialog {
 
     private static final int MAX_FEEDBACK_LENGTH = 2000;
-    // the longest address that SMTP allows
+    // SMTP allows no longer address.
     private static final int MAX_EMAIL_LENGTH = 254;
 
     private final ValidatableTextArea feedbackField = new ValidatableTextArea();
@@ -53,7 +53,6 @@ public class FeedbackDialog extends Dialog {
         this(slackFeedback, feedbackLimit, visit, currentUser, Thread::startVirtualThread);
     }
 
-    /** For tests, which control when a send runs. */
     FeedbackDialog(
             SlackFeedback slackFeedback,
             FeedbackLimit feedbackLimit,
@@ -68,7 +67,6 @@ public class FeedbackDialog extends Dialog {
         addClassName("feedback");
         setHeaderTitle("Give Feedback");
         setWidth("32rem");
-        // a fixed height, so that the dialog and its buttons stay put while the text grows
         setHeight("36rem");
 
         var intro = new Paragraph(
@@ -81,7 +79,6 @@ public class FeedbackDialog extends Dialog {
                 .setRequiredErrorMessage("Write your feedback first")
                 .setMaxLengthErrorMessage("At most " + MAX_FEEDBACK_LENGTH + " characters"));
         feedbackField.setWidthFull();
-        // the dialog moves the focus to a field with autofocus each time it opens
         feedbackField.setAutofocus(true);
         feedbackField.setValueChangeMode(ValueChangeMode.EAGER);
         feedbackField.setHelperText(counterText(""));
@@ -121,7 +118,7 @@ public class FeedbackDialog extends Dialog {
             if (event.isOpened()) {
                 sendError.setVisible(false);
                 lastSendFailed = false;
-                // clear an old required error, but not the error on a text over the limit
+                // This clears an old required error, but not the error on a text over the limit.
                 if (feedbackField.isEmpty()) {
                     feedbackField.setInvalid(false);
                 }
@@ -130,21 +127,20 @@ public class FeedbackDialog extends Dialog {
     }
 
     private static String counterText(String text) {
-        // UTF-16 units, as the field's own length check counts them. The setMaxLength Javadoc says code points, which
-        // is wrong.
+        // The counter uses UTF-16 units, as the field's own length check does. The setMaxLength Javadoc says code
+        // points, which is wrong.
         var counter = text.length() + "/" + MAX_FEEDBACK_LENGTH;
-        // the browser cuts a longer paste without a message
+        // The browser cuts off a longer pasted text without a message.
         return text.length() == MAX_FEEDBACK_LENGTH ? counter + ". More text is not added." : counter;
     }
 
-    /** The host of the request without the scheme, and the route of the shown view. */
     private static String currentPage() {
         var route = "/" + UI.getCurrent().getActiveViewLocation().getPath();
         var request = VaadinServletRequest.getCurrent();
         if (request == null) {
             return route;
         }
-        // server.forward-headers-strategy=native makes Tomcat read the host and port from a trusted proxy's headers
+        // server.forward-headers-strategy=native makes Tomcat read the host and port from a trusted proxy's headers.
         var port = request.getServerPort();
         var host = port == 80 || port == 443 ? request.getServerName() : request.getServerName() + ":" + port;
         return host + route;
@@ -152,17 +148,17 @@ public class FeedbackDialog extends Dialog {
 
     private void send() {
         if (!validateAndAdmit()) {
-            // setDisableOnClick disabled the button before this listener ran
+            // setDisableOnClick disabled the button before this listener ran.
             sendButton.setEnabled(true);
             return;
         }
-        // the background thread has no current UI, session or request, so read everything here
+        // The background thread has no current UI, session or request, so this method reads everything first.
         var text = feedbackField.getValue().strip();
         var email = emailField.isEmpty() ? null : emailField.getValue();
         var page = startPage;
         var demoUser = currentUser.get();
         SerializableConsumer<Boolean> showOutcome = UI.getCurrent().accessLater(this::showOutcome, () -> {
-            // an empty handler, because null makes accessLater throw UIDetachedException on a closed page
+            // The detach handler is empty. With null, accessLater throws UIDetachedException on a closed page.
         });
         setSending(true);
         executor.execute(() -> {
@@ -171,9 +167,8 @@ public class FeedbackDialog extends Dialog {
                 slackFeedback.send(text, email, page, demoUser);
                 sent = true;
             } catch (FeedbackNotSentException e) {
-                // SlackFeedback has logged why
+                // SlackFeedback has logged the reason.
             } finally {
-                // also after an unexpected exception, so that the dialog unlocks
                 showOutcome.accept(sent);
             }
         });
@@ -182,12 +177,12 @@ public class FeedbackDialog extends Dialog {
     private boolean validateAndAdmit() {
         sendError.setVisible(false);
         if (feedbackField.getValue().isBlank()) {
-            // the required check counts spaces as text
+            // The required check counts spaces as text.
             feedbackField.clear();
-            // clear() does not check a field that was already empty
+            // clear() does not validate a field that was already empty.
             feedbackField.validate();
         }
-        // Flow sets invalid on the server, so a modified browser cannot skip the checks
+        // Flow validates the fields on the server, so a modified client cannot skip the checks.
         if (feedbackField.isInvalid()) {
             feedbackField.focus();
             return false;
@@ -229,7 +224,7 @@ public class FeedbackDialog extends Dialog {
     private void showOutcome(boolean sent) {
         setSending(false);
         if (!sent) {
-            // other words for a repeated failure, because the same line again looks as if nothing happened
+            // A repeated failure gets another text, because the same text again looks as if nothing happened.
             showErrorWithIssueLink(
                     lastSendFailed
                             ? "Your feedback still could not be sent. Try again later, or"
@@ -238,13 +233,12 @@ public class FeedbackDialog extends Dialog {
             return;
         }
         feedbackField.clear();
-        // clear() marks the empty field invalid, which would show during the close animation
+        // clear() marks the empty required field as invalid. The error would show during the close animation.
         feedbackField.setInvalid(false);
         close();
         Notification.show("Thank you. Your feedback has been sent.").addThemeVariants(NotificationVariant.SUCCESS);
     }
 
-    /** Makes the protected validate() callable. */
     private static final class ValidatableTextArea extends TextArea {
 
         @Override

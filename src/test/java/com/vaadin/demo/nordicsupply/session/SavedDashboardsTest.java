@@ -27,14 +27,9 @@ import com.vaadin.demo.nordicsupply.data.SavedWidgetRepository;
 import com.vaadin.demo.nordicsupply.domain.WidgetType;
 import com.vaadin.demo.nordicsupply.session.SavedDashboards.Kept;
 
-/**
- * Every visit opens each demo user's seeded dashboard, whose queries answer on the user's region and whose chats read
- * on the dataset's day in every time zone; what a visitor saves is kept for that visit, and for no other.
- */
 @SpringBootTest
 class SavedDashboardsTest {
 
-    /** The demo users and their regions, as the set-up script assigns them. */
     private static final Map<Integer, Scope> USERS =
             Map.of(1, Scopes.ALL, 8, Scopes.FI_EE, 9, Scopes.SE_NO, 10, Scopes.DK_DE);
 
@@ -54,21 +49,18 @@ class SavedDashboardsTest {
     @Autowired
     private ConfigurableListableBeanFactory beans;
 
-    /** One visit's dashboards; each call is a new visit. */
     private SavedDashboards visit() {
         return new SavedDashboards(seeds);
     }
 
-    /** Without the session scope the bean is one for everyone, and one visitor's saves would be every visitor's. */
     @Test
-    void eachVaadinSessionHasItsOwn() {
+    void beanIsVaadinSessionScoped() {
         assertThat(beans.getBeanDefinition("savedDashboards").getScope())
                 .isEqualTo(VaadinSessionScope.VAADIN_SESSION_SCOPE_NAME);
     }
 
-    /** Every demo user opens a dashboard of their own, two to five widgets, each with the chat that made it. */
     @Test
-    void everyDemoUserOpensTheirOwnWidgetsWithTheChatsThatMadeThem() {
+    void everyDemoUserHasSeededWidgetsWithChats() {
         var visit = visit();
 
         assertThat(visit.forUser(1, HELSINKI))
@@ -90,9 +82,8 @@ class SavedDashboardsTest {
                 .contains(2, 5);
     }
 
-    /** A seeded table is two columns wide, so that its columns show; a chart keeps the width of one column. */
     @Test
-    void everySeededTableIsTwoColumnsWide() {
+    void seededTablesSpanTwoColumnsAndChartsOne() {
         var visit = visit();
 
         USERS.keySet()
@@ -104,12 +95,8 @@ class SavedDashboardsTest {
                 }));
     }
 
-    /**
-     * The seeded charts show the kinds of chart a widget can be, each a look the chart controller reads: columns,
-     * stacked columns, horizontal bars, lines, areas and pies.
-     */
     @Test
-    void theSeededChartsShowSeveralKindsOfChart() {
+    void seededChartsCoverSeveralChartTypes() {
         var visit = visit();
         var kinds = new ArrayList<ChartType>();
 
@@ -138,12 +125,9 @@ class SavedDashboardsTest {
                         ChartType.PIE);
     }
 
-    /**
-     * A seeded reply is written as the model is asked to write one: a sentence or two that name no figure, since the
-     * model never sees a row; a year may be named.
-     */
+    /** The model does not see the query result, so a real reply cannot contain a number from the data. */
     @Test
-    void aSeededReplyNamesNoFigure() {
+    void seededRepliesContainNoNumbersExceptYears() {
         var visit = visit();
 
         USERS.keySet()
@@ -155,9 +139,8 @@ class SavedDashboardsTest {
                 }));
     }
 
-    /** Every seeded query runs on its owner's region, through the guard the model's queries pass, and has rows. */
     @Test
-    void everySeededQueryAnswersOnItsOwnersRegion() {
+    void seededQueriesReturnRowsInOwnersRegion() {
         var visit = visit();
 
         USERS.forEach((user, scope) -> {
@@ -169,9 +152,8 @@ class SavedDashboardsTest {
         });
     }
 
-    /** Counted from the dataset's day, not from the database server's clock, a widget shows the same rows every day. */
     @Test
-    void noSeededQueryReadsTheServersClock() {
+    void seededQueriesDoNotReadDatabaseClock() {
         var visit = visit();
 
         USERS.keySet()
@@ -180,12 +162,8 @@ class SavedDashboardsTest {
                         .noneMatch(sql -> sql.contains("CURRENT_")));
     }
 
-    /**
-     * A seeded chat's times are wall-clock times on the dataset's day, so a visitor reads the time of day the turn was
-     * written, on 7 September, wherever the visitor is.
-     */
     @Test
-    void aSeededChatReadsOnTheDatasetsDayInEveryTimeZone() {
+    void seededChatShowsSameLocalTimeInEveryTimeZone() {
         for (var zone : List.of(HELSINKI, ZoneId.of("America/Los_Angeles"), ZoneId.of("Asia/Tokyo"))) {
             assertThat(visit().forUser(1, zone).getFirst().history())
                     .as(zone.getId())
@@ -194,12 +172,8 @@ class SavedDashboardsTest {
         }
     }
 
-    /**
-     * A save keeps the dashboard for the rest of the visit, in its order and with its chats. Another visit still opens
-     * the seeded one, and so does another user in the same visit.
-     */
     @Test
-    void aSaveIsKeptForTheVisitAndForNoOther() {
+    void saveAppliesOnlyToSameSessionAndUser() {
         var visit = visit();
         var seeded = visit.forUser(10, HELSINKI);
         var asked = LocalDateTime.of(2026, 9, 7, 14, 3).atZone(HELSINKI).toInstant();
@@ -218,9 +192,8 @@ class SavedDashboardsTest {
         assertThat(visit.forUser(9, HELSINKI)).isEqualTo(visit().forUser(9, HELSINKI));
     }
 
-    /** An emptied dashboard stays empty for the visit, rather than going back to the seeded one. */
     @Test
-    void anEmptiedDashboardStaysEmpty() {
+    void savedEmptyDashboardStaysEmpty() {
         var visit = visit();
 
         visit.save(10, List.of());
@@ -228,9 +201,8 @@ class SavedDashboardsTest {
         assertThat(visit.forUser(10, HELSINKI)).isEmpty();
     }
 
-    /** What was saved does not change with the list it came from, nor with a widget's chat list. */
     @Test
-    void whatWasSavedDoesNotChangeAfterwards() {
+    void saveCopiesDashboardAndChatLists() {
         var visit = visit();
         var chat = new ArrayList<ChatMessage>(
                 visit.forUser(10, HELSINKI).getFirst().history());

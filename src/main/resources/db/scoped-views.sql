@@ -1,17 +1,16 @@
--- The data scope the model's queries run under, enforced by the database. The loader runs this script once per
--- region, and once per country for the Dashboard country filter, with the schema, the account and the scope's
--- countries filled in: one schema of views per read-only account, each view filtering by the countries written into
--- it, and the account may read that schema and nothing else. A table without customers in it is visible in full.
--- The views keep the base tables' names, so the schema text the model reads needs no change.
--- The countries are literals on purpose: a view that reads CURRENT_USER() or a session variable cannot be cached
--- by H2, so a subquery over it is re-run for every outer row and a natural question times out.
--- In PostgreSQL the same design is a row-level security policy per role on the base tables.
--- A schema per scope is not a general filtering pattern: it suits the country filter only because its values are
--- few and fixed and each lies inside a region. A filter without a fixed set of values, such as a date range, or a
--- second filter beside it, needs views that read a value set before each query (in PostgreSQL a policy reading
--- current_setting()), at the cost above on H2. A query can reset such a value (H2's SET(), PostgreSQL's
--- set_config()), so it may narrow what a user chose to see but never decide what they may see: that stays with the
--- account or role.
+-- Creates one data scope for the queries of the model. The database enforces the scope.
+--
+-- The loader (DataConfig) runs this script once per region, and once per country for the Dashboard country filter.
+-- Before each run it replaces ${schema}, ${user} and ${countries}. A run creates one schema of views and one
+-- read-only account. The views have the same names as the base tables, so the schema text that the model reads is
+-- the same for every scope.
+--
+-- The countries are literals in the views on purpose. H2 cannot cache a view that reads CURRENT_USER() or a session
+-- variable. It runs a subquery over such a view again for every outer row, and a normal question times out.
+--
+-- One schema per scope works because the countries are few and fixed. A filter without a fixed set of values needs
+-- views that read a value which the application sets before each query. A query can change such a value itself, with
+-- SET() in H2. Never use such a value to decide what a user is allowed to see. Only the account decides that.
 
 CREATE SCHEMA ${schema};
 
@@ -88,8 +87,7 @@ CREATE VIEW ${schema}.open_claims AS
   WHERE t.customer_country IN (${countries});
 CREATE VIEW ${schema}.staff AS SELECT t.* FROM public.staff t;
 
--- The account that reads this schema and nothing else. The password is the demo's: the database is in memory and
--- reachable only from the application, whose users switch between the regions freely. A deployment on a real
--- database creates the accounts and keeps their credentials with its other secrets, outside the repository.
+-- A fixed password is acceptable in this demo. The database is in memory and only the application can reach it. A
+-- deployment with a real database stores the credentials with its other secrets, outside the repository.
 CREATE USER ${user} PASSWORD 'reader';
 GRANT SELECT ON SCHEMA ${schema} TO ${user};

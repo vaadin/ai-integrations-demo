@@ -9,12 +9,12 @@ import org.springframework.data.repository.query.Param;
 
 import com.vaadin.demo.nordicsupply.domain.Shipment;
 
-/** Shipments of the orders. */
+/** Reads the shipments of orders for the claim form. */
 public interface ShipmentRepository extends JpaRepository<Shipment, Integer> {
 
     /**
-     * A shipment to choose from: its number, and the carrier, tracking number, dates and pallets a message may name it
-     * by.
+     * A shipment as an option in the claim form. The carrier, the tracking number, the dates and the pallet count
+     * help to match a shipment to a customer message.
      */
     record Option(
             Integer id,
@@ -25,7 +25,7 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Integer> {
             LocalDateTime deliveredAt,
             int palletCount) {}
 
-    /** The shipments of one order, in the order they left. */
+    /** Returns the shipments of one order, sorted by shipping time. */
     @Query("""
             select new com.vaadin.demo.nordicsupply.data.ShipmentRepository$Option(
                 s.id, s.shipmentNumber, s.carrier, s.trackingNumber, s.shippedAt, s.deliveredAt, s.palletCount)

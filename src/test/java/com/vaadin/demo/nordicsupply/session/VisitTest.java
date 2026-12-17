@@ -10,17 +10,13 @@ import com.vaadin.demo.nordicsupply.ai.budget.UsageLog;
 import com.vaadin.demo.nordicsupply.data.ActivityLog;
 import com.vaadin.demo.nordicsupply.domain.ActivityView;
 
-/**
- * A visit files its rows in the activity log under its own id, whoever is signed in, and takes them along at its
- * end. The usage log records it as it starts.
- */
 class VisitTest {
 
     private final ActivityLog log = mock(ActivityLog.class);
     private final UsageLog usage = mock(UsageLog.class);
 
     @Test
-    void everyEmployeeOfAVisitWritesUnderItsId() {
+    void authorHasVisitIdForEveryDemoUser() {
         var visit = new Visit(log, usage);
 
         assertThat(visit.as(1)).isEqualTo(new ActivityLog.Author(visit.id(), 1));
@@ -28,9 +24,8 @@ class VisitTest {
         assertThat(new Visit(log, usage).id()).isNotEqualTo(visit.id());
     }
 
-    /** A view's turns are written under the visit and the employee signed in, for that view. */
     @Test
-    void aViewsTurnsAreTheVisitsUnderTheEmployeeSignedIn() {
+    void turnLogWritesWithVisitUserAndView() {
         var visit = new Visit(log, usage);
 
         visit.turns(8, ActivityView.CLAIM_FORM).applied("Customer: Aalborg Trekking ApS");
@@ -39,7 +34,7 @@ class VisitTest {
     }
 
     @Test
-    void aVisitThatEndsTakesItsRowsAlong() {
+    void endedDeletesActivityLogRows() {
         var visit = new Visit(log, usage);
 
         visit.ended();
@@ -48,7 +43,7 @@ class VisitTest {
     }
 
     @Test
-    void aVisitsStartGoesToTheUsageLog() {
+    void startedRecordsVisitInUsageLog() {
         var visit = new Visit(log, usage);
 
         visit.started();

@@ -25,37 +25,27 @@ import com.vaadin.demo.nordicsupply.session.Scope;
 import com.vaadin.demo.nordicsupply.session.Scopes;
 
 /**
- * The application's connection to the in-memory H2 database, and the load that fills it at start-up: the dataset's
- * schema script, its CSV files through H2's {@code CSVREAD} from the classpath, then the application's own
- * set-up scripts under {@code db/setup}, in file-name order, and last the scoped views, one schema per region and per
- * country from one script with the scope's countries filled in. The database lives only as long as the JVM, so every
- * start rebuilds it and nothing is ever migrated: a change to what the application adds is a change to those
- * scripts. The load happens inside the data source's factory method so that every bean that depends on the data
- * source finds the data already there.
+ * Creates the application's data source for the in-memory H2 database and fills the database at start-up. The load runs
+ * inside the factory method of the data source, so every bean that depends on the data source gets a database that is
+ * already filled.
  */
 @Configuration
 public class DataConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(DataConfig.class);
 
-    /** The in-memory database, without connection options; the model's connections open it too. */
     static final String DATABASE = "jdbc:h2:mem:aicases";
 
-    /** The application's connection; {@code DB_CLOSE_DELAY=-1} keeps the database alive between connections. */
     private static final String URL = DATABASE + ";DB_CLOSE_DELAY=-1";
 
-    /** Enough connections for one demo session. */
     private static final int POOL_SIZE = 8;
 
-    /** The loader script names the CSV files at this classpath root; the application keeps them in the dataset. */
     private static final String LOADER_CSV_ROOT = "classpath:/data/";
 
     private static final String CSV_ROOT = "classpath:/data/nordic_supply/csv/";
 
-    /** The application's own scripts, run after the dataset in file-name order. */
     private static final String SETUP_SCRIPTS = "classpath:db/setup/*.sql";
 
-    /** The scoped views and their account, run once per region and per country with the placeholders filled in. */
     private static final String SCOPED_VIEWS = "db/scoped-views.sql";
 
     @Bean
@@ -74,7 +64,6 @@ public class DataConfig {
         return ds;
     }
 
-    /** The views script for one scope: its schema, its account and its countries as SQL literals. */
     private static String scopedViews(String template, Scope scope) {
         var countries = scope.countries().stream().map(c -> "'" + c + "'").collect(Collectors.joining(", "));
         return template.replace("${schema}", ScopedConnections.schemaFor(scope))

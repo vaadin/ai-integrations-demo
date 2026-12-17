@@ -188,10 +188,7 @@ public class ClaimsView extends PageView implements HasReadme {
     /** The name a pasted text is read under. */
     private static final String PASTED_TEXT = "Pasted text";
 
-    /**
-     * The JavaScript the browser runs on a paste: declared, so that it reaches the browser in the bundle rather than
-     * as a string to compile.
-     */
+    /** The JavaScript the browser runs on a paste. */
     @JsDefinition
     public interface ClipboardJs extends JsSnippets {
 

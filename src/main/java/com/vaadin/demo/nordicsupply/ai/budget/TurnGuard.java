@@ -108,8 +108,9 @@ public final class TurnGuard {
     }
 
     /**
-     * Rejects a file that is larger than {@code maxFileSize}. The browser checks the size too, but a request that does
-     * not come from the browser skips that check.
+     * Rejects a file that is larger than {@code maxFileSize} and a plain text message that is longer than
+     * {@code maxTextLength}. The browser checks the file size too, but a request that does not come from the browser
+     * skips that check.
      */
     public Optional<String> refusal(AiAttachment message) {
         if (message.data().length > limits().maxFileSize().toBytes()) {

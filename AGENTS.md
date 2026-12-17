@@ -34,9 +34,10 @@ AI agents tend to write comments that sound clever instead of being clear. Do no
    Javadoc of that class with standard terms. Then use the same word everywhere. Do not invent other terms.
 4. **Use literal words.** No metaphors, no personification ("the budget sees", "the form takes"), no aphorisms, no
    wordplay.
-5. **Follow the Javadoc conventions.** A method comment starts with a verb in the third person: "Returns", "Creates",
-   "Rejects". A class comment says what the class does and what its role in the demo is. Add `@param` and `@return`
-   only when they say more than the name and the type.
+5. **Follow the Javadoc conventions.** A method comment that says what the method does starts with a verb in the
+   third person: "Returns", "Creates", "Rejects". A method comment that only gives a reason or a constraint is a
+   plain sentence, and it does not repeat what the method does. A class comment says what the class does and what
+   its role in the demo is. Add `@param` and `@return` only when they say more than the name and the type.
 6. **Explain what the code cannot show.** Good subjects are the reason for a decision, a constraint, a threading
    rule, and behaviour of Vaadin or Spring AI that is not obvious. Do not restate what the code says. Do not describe
    how the code changed ("now", "no longer", "previously").
